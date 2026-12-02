@@ -19,7 +19,6 @@
   let currentProgress = 0;
   let autoplaying = false;
   let lastTimestamp = null;
-  let lastLayerIdx = 0;
 
   // --- Procedural Web Audio "Vice Frontier" 104 BPM Synthwave Groove ---
   let audioCtx = null;
@@ -37,7 +36,6 @@
     [164.81, 196.0, 246.94, 293.66], // Em7
   ];
   const ARP_NOTES = [523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 493.88];
-  const WHOOSH_NOTES = [440.0, 523.25, 659.25, 783.99, 987.77];
 
   let noiseBuffer = null;
 
@@ -205,29 +203,24 @@
     }
   }
 
-  function playLayerChime(layerIdx) {
-    if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(WHOOSH_NOTES[layerIdx % WHOOSH_NOTES.length], now);
-    osc.frequency.exponentialRampToValueAtTime(
-      WHOOSH_NOTES[layerIdx % WHOOSH_NOTES.length] * 1.25,
-      now + 0.18
-    );
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.08, now + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-    osc.connect(g);
-    g.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + 0.26);
-  }
-
   if (soundBtn) {
     soundBtn.addEventListener("click", () => setSound(!soundEnabled));
   }
+
+  // Start autoplay + vibe sound automatically on first touch/click anywhere on the site
+  let firstTouchHandled = false;
+  function handleFirstInteraction(e) {
+    if (firstTouchHandled) return;
+    if (e.target && e.target.closest && (e.target.closest(".hud") || e.target.closest("a"))) {
+      firstTouchHandled = true;
+      return;
+    }
+    firstTouchHandled = true;
+    if (!soundEnabled) setSound(true);
+    if (!autoplaying && currentProgress < 0.98) setAutoplay(true);
+  }
+  document.addEventListener("pointerdown", handleFirstInteraction, { once: true });
+  document.addEventListener("keydown", handleFirstInteraction, { once: true });
 
   // Soft blue frontier particles
   const particles = Array.from({ length: 85 }, () => ({
@@ -315,10 +308,6 @@
 
     const activeFloat = currentProgress * (layerCount - 1);
     const nearestIdx = Math.round(activeFloat);
-    if (nearestIdx !== lastLayerIdx) {
-      lastLayerIdx = nearestIdx;
-      playLayerChime(nearestIdx);
-    }
 
     layers.forEach((layer, idx) => {
       const delta = activeFloat - idx;
