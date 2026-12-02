@@ -8,6 +8,9 @@
   const autoplayBtn = document.getElementById("autoplay-btn");
   const autoplayIcon = document.getElementById("autoplay-icon");
   const autoplayLabel = document.getElementById("autoplay-label");
+  const soundBtn = document.getElementById("sound-btn");
+  const soundIcon = document.getElementById("sound-icon");
+  const soundLabel = document.getElementById("sound-label");
   const canvas = document.getElementById("frontier-bg");
   const ctx = canvas.getContext("2d");
 
@@ -16,6 +19,98 @@
   let currentProgress = 0;
   let autoplaying = false;
   let lastTimestamp = null;
+  let lastLayerIdx = 0;
+
+  // --- Procedural Web Audio "Frontier Vibe" Engine ---
+  let audioCtx = null;
+  let masterGain = null;
+  let soundEnabled = false;
+  const CHIME_NOTES = [523.25, 587.33, 659.25, 783.99, 1046.5]; // C5 D5 E5 G5 C6
+
+  function initAudio() {
+    if (audioCtx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.0;
+    masterGain.connect(audioCtx.destination);
+
+    // Warm low-pass filter for lush ambient pad
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 380;
+    filter.Q.value = 0.7;
+    filter.connect(masterGain);
+
+    // Slow breathing LFO on filter cutoff
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo.frequency.value = 0.12;
+    lfoGain.gain.value = 130;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    lfo.start();
+
+    // Calm Cmaj9 ambient pad voices (C3, G3, B3, D4, E4)
+    const freqs = [130.81, 196.0, 246.94, 293.66, 329.63];
+    freqs.forEach((f, idx) => {
+      const osc = audioCtx.createOscillator();
+      const oscGain = audioCtx.createGain();
+      osc.type = idx % 2 === 0 ? "sine" : "triangle";
+      osc.frequency.value = f;
+      osc.detune.value = (idx - 2) * 4;
+      oscGain.gain.value = idx === 0 ? 0.28 : 0.14;
+      osc.connect(oscGain);
+      oscGain.connect(filter);
+      osc.start();
+    });
+  }
+
+  function setSound(on) {
+    soundEnabled = on;
+    if (on) {
+      initAudio();
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      if (audioCtx && masterGain) {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.linearRampToValueAtTime(0.16, audioCtx.currentTime + 0.8);
+      }
+    } else if (audioCtx && masterGain) {
+      masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      masterGain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 0.35);
+    }
+    if (soundBtn) soundBtn.classList.toggle("playing", on);
+    if (soundLabel) soundLabel.textContent = on ? "Sound On" : "Sound";
+    if (soundIcon) {
+      soundIcon.innerHTML = on
+        ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+        : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+    }
+  }
+
+  function playLayerChime(layerIdx) {
+    if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(CHIME_NOTES[layerIdx % CHIME_NOTES.length], now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.055, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.9);
+  }
+
+  if (soundBtn) {
+    soundBtn.addEventListener("click", () => setSound(!soundEnabled));
+  }
 
   // Soft blue frontier particles
   const particles = Array.from({ length: 85 }, () => ({
@@ -48,6 +143,9 @@
         window.scrollTo({ top: 0 });
         targetProgress = 0;
         currentProgress = 0;
+      }
+      if (!autoplaying && !soundEnabled) {
+        setSound(true);
       }
       setAutoplay(!autoplaying);
     });
@@ -100,6 +198,10 @@
 
     const activeFloat = currentProgress * (layerCount - 1);
     const nearestIdx = Math.round(activeFloat);
+    if (nearestIdx !== lastLayerIdx) {
+      lastLayerIdx = nearestIdx;
+      playLayerChime(nearestIdx);
+    }
 
     layers.forEach((layer, idx) => {
       const delta = activeFloat - idx;
