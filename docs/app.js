@@ -21,11 +21,25 @@
   let lastTimestamp = null;
   let lastLayerIdx = 0;
 
-  // --- Procedural Web Audio "Frontier Vibe" Engine ---
+  // --- Procedural Web Audio "Vice Frontier" 104 BPM Synthwave Groove ---
   let audioCtx = null;
   let masterGain = null;
   let soundEnabled = false;
-  const CHIME_NOTES = [523.25, 587.33, 659.25, 783.99, 1046.5]; // C5 D5 E5 G5 C6
+  let stepTimer = null;
+  let stepIdx = 0;
+
+  // 4-bar synthwave progression: Fmaj7 -> G6 -> Am9 -> Em7
+  const BASS_ROOTS = [87.31, 98.0, 110.0, 82.41]; // F2, G2, A2, E2
+  const CHORDS = [
+    [174.61, 220.0, 261.63, 329.63], // Fmaj7
+    [196.0, 246.94, 293.66, 329.63], // G6
+    [220.0, 261.63, 329.63, 392.0],  // Am7
+    [164.81, 196.0, 246.94, 293.66], // Em7
+  ];
+  const ARP_NOTES = [523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 493.88];
+  const WHOOSH_NOTES = [440.0, 523.25, 659.25, 783.99, 987.77];
+
+  let noiseBuffer = null;
 
   function initAudio() {
     if (audioCtx) return;
@@ -37,35 +51,123 @@
     masterGain.gain.value = 0.0;
     masterGain.connect(audioCtx.destination);
 
-    // Warm low-pass filter for lush ambient pad
+    // Pre-build short white-noise buffer for snare/hi-hat
+    const len = Math.floor(audioCtx.sampleRate * 0.2);
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  function triggerKick(t) {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(128, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    g.gain.setValueAtTime(0.42, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(t);
+    osc.stop(t + 0.25);
+  }
+
+  function triggerSnare(t) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1800;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+    src.start(t);
+  }
+
+  function triggerHat(t, accent) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.value = 7500;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(accent ? 0.06 : 0.028, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+    src.start(t);
+  }
+
+  function triggerBass(t, freq) {
+    const osc = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const g = audioCtx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, t);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(640, t);
+    filter.frequency.exponentialRampToValueAtTime(160, t + 0.18);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+    osc.start(t);
+    osc.stop(t + 0.21);
+  }
+
+  function triggerChord(t, freqs) {
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = 380;
-    filter.Q.value = 0.7;
-    filter.connect(masterGain);
-
-    // Slow breathing LFO on filter cutoff
-    const lfo = audioCtx.createOscillator();
-    const lfoGain = audioCtx.createGain();
-    lfo.frequency.value = 0.12;
-    lfoGain.gain.value = 130;
-    lfo.connect(lfoGain);
-    lfoGain.connect(filter.frequency);
-    lfo.start();
-
-    // Calm Cmaj9 ambient pad voices (C3, G3, B3, D4, E4)
-    const freqs = [130.81, 196.0, 246.94, 293.66, 329.63];
-    freqs.forEach((f, idx) => {
+    filter.frequency.value = 1100;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.05);
+    filter.connect(g);
+    g.connect(masterGain);
+    freqs.forEach((f) => {
       const osc = audioCtx.createOscillator();
-      const oscGain = audioCtx.createGain();
-      osc.type = idx % 2 === 0 ? "sine" : "triangle";
-      osc.frequency.value = f;
-      osc.detune.value = (idx - 2) * 4;
-      oscGain.gain.value = idx === 0 ? 0.28 : 0.14;
-      osc.connect(oscGain);
-      oscGain.connect(filter);
-      osc.start();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(f, t);
+      osc.connect(filter);
+      osc.start(t);
+      osc.stop(t + 1.1);
     });
+  }
+
+  function triggerArp(t, freq) {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.045, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(t);
+    osc.stop(t + 0.24);
+  }
+
+  function runSequencerStep() {
+    if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+    const t = audioCtx.currentTime + 0.02;
+    const bar = Math.floor(stepIdx / 8) % 4;
+    const beatStep = stepIdx % 8; // 8th-note grid at 104 BPM (~288ms per 8th)
+
+    if (beatStep === 0 || beatStep === 4) triggerKick(t);
+    if (beatStep === 2 || beatStep === 6) triggerSnare(t);
+    triggerHat(t, beatStep % 2 === 1);
+    triggerBass(t, BASS_ROOTS[bar]);
+    if (beatStep === 0) triggerChord(t, CHORDS[bar]);
+    if (beatStep % 2 === 1 || beatStep === 0) {
+      triggerArp(t, ARP_NOTES[stepIdx % ARP_NOTES.length]);
+    }
+    stepIdx = (stepIdx + 1) % 32;
   }
 
   function setSound(on) {
@@ -77,11 +179,22 @@
       }
       if (audioCtx && masterGain) {
         masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
-        masterGain.gain.linearRampToValueAtTime(0.16, audioCtx.currentTime + 0.8);
+        masterGain.gain.linearRampToValueAtTime(0.55, audioCtx.currentTime + 0.3);
       }
-    } else if (audioCtx && masterGain) {
-      masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
-      masterGain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 0.35);
+      if (!stepTimer) {
+        stepIdx = 0;
+        runSequencerStep();
+        stepTimer = setInterval(runSequencerStep, 288); // ~104 BPM 8th notes
+      }
+    } else {
+      if (stepTimer) {
+        clearInterval(stepTimer);
+        stepTimer = null;
+      }
+      if (audioCtx && masterGain) {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 0.2);
+      }
     }
     if (soundBtn) soundBtn.classList.toggle("playing", on);
     if (soundLabel) soundLabel.textContent = on ? "Sound On" : "Sound";
@@ -97,15 +210,19 @@
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(CHIME_NOTES[layerIdx % CHIME_NOTES.length], now);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.055, now + 0.04);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(WHOOSH_NOTES[layerIdx % WHOOSH_NOTES.length], now);
+    osc.frequency.exponentialRampToValueAtTime(
+      WHOOSH_NOTES[layerIdx % WHOOSH_NOTES.length] * 1.25,
+      now + 0.18
+    );
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.08, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
     osc.connect(g);
-    g.connect(audioCtx.destination);
+    g.connect(masterGain);
     osc.start(now);
-    osc.stop(now + 0.9);
+    osc.stop(now + 0.26);
   }
 
   if (soundBtn) {
