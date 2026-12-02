@@ -1,126 +1,154 @@
-# Sopdu
+<p align="center">
+  <img src="docs/assets/logo.svg" width="120" height="120" alt="Sopdu Logo" />
+</p>
 
-> **Guardian of your frontier.**  
-> **Developer:** JOJIN JOHN
+<h1 align="center">Sopdu</h1>
 
-Sopdu is a defensive Windows 10/11 (x64) antivirus built in Rust with a clean, unprivileged Slint desktop interface and a privileged Windows Service (`SYSTEM`) owning the scan engine, YARA-X ruleset, encrypted quarantine, and real-time protection.
+<p align="center"><em>Guardian of your frontier.</em></p>
+
+<p align="center"><em>A native Windows 10/11 (x64) defensive antivirus with a calm Apple-style Slint desktop UI and a privileged <code>SYSTEM</code> Windows Service, built in pure Rust.</em></p>
+
+<p align="center">
+  <a href="https://github.com/jojin1709/sopdu-antivirus/releases/latest"><img src="https://img.shields.io/github/v/release/jojin1709/sopdu-antivirus?style=flat-square&color=0A84FF" alt="Latest Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Source--Available-30363d?style=flat-square" alt="License"></a>
+  <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Built%20with-Rust-000000?style=flat-square&logo=rust" alt="Built with Rust"></a>
+  <a href="https://slint.dev"><img src="https://img.shields.io/badge/Made%20with-Slint-2379F4?style=flat-square" alt="Made with Slint"></a>
+  <br>
+  <a href="https://github.com/jojin1709/sopdu-antivirus"><img src="https://img.shields.io/github/stars/jojin1709/sopdu-antivirus?style=social" alt="GitHub stars"></a>
+  <a href="https://github.com/sponsors/jojin1709"><img src="https://img.shields.io/github/sponsors/jojin1709?style=social&label=Sponsor" alt="GitHub Sponsors"></a>
+</p>
+
+<p align="center">Pure Rust + Slint · Zero Electron overhead · YARA-X + PE Heuristics · AES-256-GCM Quarantine · Named-Pipe Privilege Separation</p>
+
+<p align="center">
+  <a href="#why-sopdu">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#building--running">Build &amp; Run</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="https://github.com/jojin1709/sopdu-antivirus/issues">Issues</a>
+</p>
+
+<p align="center">Made in India 🇮🇳 by <a href="https://github.com/jojin1709">JOJIN JOHN</a> · <a href="https://github.com/sponsors/jojin1709">❤️ Sponsor me</a> · <a href="https://www.linkedin.com/in/jojin-john/">LinkedIn</a></p>
+
+---
+
+## Why Sopdu
+
+- **Zero Electron Overhead** — Native Rust Windows Service (`SYSTEM`) and unprivileged Slint desktop app communicating strictly over a Windows named pipe (`\\.\pipe\SopduService`). Closing the UI never interrupts protection.
+- **Panic-Free Multi-Threaded Engine** — Bounded reads (`max_file_size_bytes`), `rayon` thread-pool scanning, graceful handling of locked/corrupt/huge files, and `Result`-based error propagation with zero `unwrap()` on file parsing.
+- **YARA-X & PE Heuristics (`0–100` Risk Score)** — Compiles `rules/*.yar` via `yara-x`, parses PE sections with `goblin` for Shannon entropy, suspicious API imports, packer detection, and Authenticode certificate status, plus an allowlist for signed Windows system binaries.
+- **Encrypted Quarantine Vault** — Isolates threats in `ProgramData\Sopdu\quarantine` with AES-256-GCM encryption, stripped execute permissions (`icacls`), JSON metadata sidecars, SHA-256-verified restore, and permanent deletion.
+- **Low-CPU Real-Time & Ransomware Shield** — Debounced `notify` watcher (`400 ms` settle, `5 s` cooldown, `512`-item cap, `THREAD_PRIORITY_BELOW_NORMAL`), Mark-of-the-Web (`Zone.Identifier`) download protection, USB auto-scan on insert, scheduled scans, and sliding-window mass-modification detection in protected folders.
+- **Persistence Scanner, Signed Updates & Reports** — Audits Registry `Run`/`RunOnce` keys, Startup folder, Scheduled Tasks, and Windows Services; verifies Ed25519-signed signature updates; exports JSON & HTML security reports.
 
 ---
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    UI["sopdu-ui (Slint · Standard User)"] <-->|"Named Pipe (sopdu-ipc)"| SVC["sopdu-service (SYSTEM Service)"]
+    SVC --> ENG["sopdu-engine (Scanner · YARA-X · PE · Quarantine)"]
+    SVC --> RT["Real-Time Watcher · USB · Scheduler"]
+    ENG --> RULES["rules/*.yar + signatures.db"]
+    ENG --> VAULT["ProgramData\\Sopdu\\quarantine (AES-256-GCM)"]
+```
+
 | Crate / Path | Role | Privilege |
 | :--- | :--- | :--- |
-| `crates/sopdu-ipc` | Shared `serde` message types & framing for named-pipe IPC | Shared library |
-| `crates/sopdu-engine` | Panic-free scan engine, `yara-x` evaluation, config, AES-GCM quarantine | Library |
-| `crates/sopdu-service` | Windows Service owning the engine, named-pipe server, and real-time watcher | `SYSTEM` (Service) |
-| `crates/sopdu-ui` | Slint desktop application (Dashboard, Scan, Protection, Quarantine, History, Tools, Settings) | Standard User (no admin) |
-| `rules/` | Defensive `.yar` rules compiled by `yara-x` | Data |
-
-### Core Principles
-- **Separation of Privilege:** `sopdu-ui` talks to `sopdu-service` strictly over a Windows named pipe using `sopdu-ipc`. Closing the UI never stops protection.
-- **Panic-Free Engine:** No `unwrap()` on file parsing; all I/O and parsing errors return `Result`. Corrupt, locked, and oversized files are handled gracefully with bounded reads.
-- **Encrypted Quarantine:** Quarantined files are isolated in `ProgramData\Sopdu\quarantine`, encrypted with AES-GCM, stripped of execute rights, and tracked with JSON metadata for restore or permanent deletion.
-- **Observability & Config:** Structured logging via `tracing` to `ProgramData\Sopdu\logs`, configuration and exclusions in `ProgramData\Sopdu\config.toml`.
+| [`crates/sopdu-ipc`](crates/sopdu-ipc) | Shared `serde` message types & 4-byte LE framed JSON protocol | Shared library |
+| [`crates/sopdu-engine`](crates/sopdu-engine) | Scan engine, `yara-x`, `goblin` PE analysis, risk scoring, AES-GCM quarantine, updater, reports | Library |
+| [`crates/sopdu-service`](crates/sopdu-service) | `windows-service` (`SopduService`), named-pipe server, low-CPU real-time watcher, USB & scheduler | `SYSTEM` (Service) |
+| [`crates/sopdu-ui`](crates/sopdu-ui) | Calm blue/white Apple-style Slint desktop app (light/dark mode), system tray, toast notifications | Standard User (no admin) |
+| [`rules/`](rules) | Defensive `.yar` rules compiled by `yara-x` | Data |
+| [`installer/sopdu.iss`](installer/sopdu.iss) | Inno Setup x64 installer with hardened service & `ProgramData\Sopdu` ACLs | Installer |
 
 ---
 
-## Roadmap
+## Building & Running
 
-- [x] **Phase 0 — Workspace Scaffolding & Roadmap**
-  - Cargo workspace (`Cargo.toml`), crate skeletons (`sopdu-ipc`, `sopdu-engine`, `sopdu-service`, `sopdu-ui`), `rules/` directory, `README.md`, and `PLAN.md`.
-- [x] **Phase 1 — Core Scan Engine, Signature DB, Quarantine & CLI**
-  - Bounded/panic-free SHA-256 hasher and symlink-safe file walker (`Quick`, `Full`, `Custom` modes).
-  - Sorted SHA-256 signature database with bundled EICAR sample DB and MalwareBazaar (`full_sha256.txt` & CSV) importer.
-  - Multi-threaded `Scanner` with `mpsc` progress events and pause/resume/cancel controls.
-  - AES-256-GCM encrypted `QuarantineVault` with execute-right stripping, JSON metadata sidecars, restore (SHA-256 verified), and permanent delete.
-  - `ProgramData\Sopdu\config.toml` + exclusions and `tracing` daily rolling logs to `ProgramData\Sopdu\logs`.
-  - `sopdu-cli` test binary (`cargo run --bin sopdu-cli -- ...`).
-- [x] **Phase 2 — YARA-X Rules, PE Analysis & Risk Scoring**
-  - `yara-x` compiler loading `rules/*.yar` ([rules/sopdu_base.yar](rules/sopdu_base.yar)) with thread-safe scanning.
-  - Panic-free `goblin` PE parser: Shannon entropy per section, suspicious import detection, packer heuristics, and embedded Authenticode certificate table check.
-  - Deterministic `0..=100` risk scorer with per-file explanatory reasons integrated into `Scanner` and `sopdu-cli inspect`.
-- [x] **Phase 3 — IPC Protocol, Windows Service & Slint Desktop UI**
-  - `sopdu-ipc`: `serde` request/response/event protocol (`ClientRequest`, `ServiceMessage`) with 4-byte LE length-prefixed JSON framing over `\\.\pipe\SopduService`.
-  - `sopdu-service`: `windows-service` (`SopduService` as `SYSTEM`) + `--console` dev mode, Tokio named-pipe server with `Authenticated Users` DACL, real-time `notify` watcher, and persistent scan/detection history.
-  - `sopdu-ui`: Apple-style light/dark Slint desktop app with Dashboard (status shield), Scan screen (animated `ProgressRing`, live path, threats counter, pause/resume/cancel), Protection toggle, Quarantine (restore/delete), History, Settings, system tray (`tray-icon`), and Windows toast notifications (`winrt-notification`).
-- [x] **Phase 4 — Low-CPU Real-Time Protection, USB Auto-Scan, Scheduled Scans & Exclusions**
-  - Bounded `DebounceQueue` (400 ms settle, 5 s cooldown, 512-item cap) and `THREAD_PRIORITY_BELOW_NORMAL` worker thread watching `Downloads`, `Desktop`, `Documents`, and `Temp`.
-  - USB/removable drive monitor (`GetDriveTypeW` / `DRIVE_REMOVABLE`) auto-scanning newly inserted drives.
-  - Scheduled scan runner (`Daily` / `Weekly`) persisted in `ProgramData\Sopdu\config.toml`.
-  - Protection toggles and Exclusions editor wired into `sopdu-ui` over `sopdu-ipc`.
-- [x] **Phase 5 — Ransomware Shield, Persistence Scanner, Download Protection, Cloud Lookup, Signed Updates & Report Export**
-  - **Ransomware Shield:** Protected folders (`Documents`, `Desktop`, `Pictures`), ransomware extension checks, and sliding-window `MassModDetector` integrated into `sopdu-service` and `sopdu-ui`.
-  - **Startup & Persistence Scanner:** Inspects Registry `Run`/`RunOnce` keys, Startup folder, Scheduled Tasks, and Windows Services, with risk scoring and UI **Tools** tab.
-  - **Download Protection:** Partial-download filtering (`.crdownload`, `.part`, `.tmp`) and Windows Mark-of-the-Web (`Zone.Identifier` ADS) inspection.
-  - **Cloud Hash Lookup & Signed Updates:** `CloudLookupClient` with 3s timeout & cache; Ed25519-signed signature update verification (`verify_and_apply_update`).
-  - **Report Export:** JSON and HTML security posture/scan report export wired into `sopdu-service` and `sopdu-ui` **Tools** tab.
-- [x] **Phase 6 — Self-Protection, Installer, Code-Signing Notes, Benchmarks & Allowlist**
-  - **False-Positive Safeguards:** `TrustedAllowlist` (SHA-256) and `is_allowlisted_signed_windows_binary` suppressing heuristic false positives for signed Windows system binaries (while never overriding confirmed malicious hashes).
-  - **Self-Protection:** `IntegrityManifest` / `verify_integrity` tamper detection, `SERVICE_PROTECTION_SDDL` SCM ACLs, and `apply_data_dir_acl` (`ProgramData\Sopdu`).
-  - **Installer & Code Signing:** Inno Setup script ([installer/sopdu.iss](installer/sopdu.iss)) and Authenticode/Ed25519 guide ([docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)).
-  - **Performance Benchmarks:** Stable-Rust benchmark binary `sopdu-bench` measuring SHA-256, YARA-X, PE analysis, and full scan throughput.
-- [ ] **Phase 7 — Kernel Minifilter Driver (C/C++, Future Phase)**
-  - Kernel-mode `IRP_MJ_CREATE` / `IRP_MJ_CLEANUP` minifilter driver communicating with `sopdu-service` (not started yet).
+> **System Requirements:** Windows 10 or 11 (64-bit) and Rust (`stable-x86_64-pc-windows-gnu` pinned in `rust-toolchain.toml`, or MSVC with Visual Studio C++ Build Tools).
 
----
-
-## Building & Testing
+### Build & Test
 
 ```powershell
 cargo build
 cargo test
 ```
 
-### Running Service & UI Locally (Console Mode)
+### Run Service & UI Locally (Console Mode, No Admin Needed)
 
-1. Start the service in interactive console mode (no admin needed for local testing):
+1. Terminal 1 — start the service in interactive console mode:
    ```powershell
    cargo run -p sopdu-service -- --console
    ```
-2. In a second terminal, launch the Slint desktop UI:
+2. Terminal 2 — launch the Slint desktop UI:
    ```powershell
    cargo run -p sopdu-ui
    ```
 
-### Installing as a Windows Service (`SYSTEM`, Administrator PowerShell)
+### Install as a Windows Service (`SYSTEM`, Administrator PowerShell)
 
 ```powershell
-cargo build --release -p sopdu-service
+cargo build --release --workspace
 sc.exe create SopduService binPath= "C:\path\to\sopdu-service.exe" start= auto
 sc.exe start SopduService
 ```
 
-### Running Performance Benchmarks
+See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) and [installer/sopdu.iss](installer/sopdu.iss) for Authenticode signing and Inno Setup packaging.
+
+### CLI & Benchmarks
 
 ```powershell
-cargo run --release -p sopdu-engine --bin sopdu-bench
-```
-
-### Building the Installer (Inno Setup)
-
-1. Build release binaries: `cargo build --release --workspace`
-2. Sign binaries per [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)
-3. Compile [installer/sopdu.iss](installer/sopdu.iss) with Inno Setup Compiler (`ISCC.exe`).
-
-### Testing via `sopdu-cli`
-
-```powershell
+# Scan a folder or inspect a single executable
 cargo run --bin sopdu-cli -- scan custom C:\path\to\folder
-cargo run --bin sopdu-cli -- scan quick --quarantine
 cargo run --bin sopdu-cli -- inspect C:\path\to\file.exe
 cargo run --bin sopdu-cli -- import-mb path\to\full_sha256.txt
+
+# Quarantine management
 cargo run --bin sopdu-cli -- quarantine list
 cargo run --bin sopdu-cli -- quarantine restore <id>
 cargo run --bin sopdu-cli -- quarantine delete <id>
+
+# Release performance benchmark
+cargo run --release -p sopdu-engine --bin sopdu-bench
 ```
+
+---
+
+## Roadmap
+
+- [x] **Phase 0** — Workspace scaffolding, crate boundaries, `README.md`, and `PLAN.md`
+- [x] **Phase 1** — Bounded file walker, SHA-256 hasher, sorted signature DB, MalwareBazaar importer, AES-256-GCM quarantine, `sopdu-cli`
+- [x] **Phase 2** — `yara-x` integration (`rules/*.yar`), `goblin` PE entropy/imports/packer/signature analysis, `0–100` risk scorer
+- [x] **Phase 3** — `sopdu-ipc` named-pipe protocol, `sopdu-service` (`windows-service`), Slint UI (Dashboard, animated Scan ring, Quarantine), tray icon & toast notifications
+- [x] **Phase 4** — Low-CPU debounced real-time watcher, USB auto-scan on insert, scheduled scans, UI exclusions editor
+- [x] **Phase 5** — Ransomware Shield, Startup/Persistence scanner, Download MOTW protection, Cloud hash lookup, Ed25519-signed updates, JSON/HTML report export
+- [x] **Phase 6** — False-positive allowlist for signed Windows binaries, self-protection integrity & ACLs, Inno Setup installer, code-signing guide, benchmarks
+- [ ] **Phase 7** — Windows Kernel Minifilter Driver (C/C++, future phase)
+
+---
+
+## Sponsors
+
+<p align="center">
+  <strong>Sopdu</strong> is free for personal use. If it helped protect your system or you appreciate the engineering, please consider sponsoring development.<br>
+  Your support helps cover EV code-signing certificates, WHQL driver attestation, and ongoing threat-engine research.
+</p>
+
+<p align="center">
+  <a href="https://github.com/sponsors/jojin1709"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-%E2%9D%A4-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+  <a href="https://buymeacoffee.com/jojin1709"><img src="https://img.shields.io/badge/Buy_me_a_coffee-%E2%98%95-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+</p>
 
 ---
 
 ## License & Copyright
 
-Copyright (c) 2026 **JOJIN JOHN**. All Rights Reserved.  
-See [LICENSE](LICENSE) for full terms.
+Sopdu is **source-available** under the **[Sopdu Proprietary Source-Available License](LICENSE)** (*You may download and run the `.exe`, and fork to contribute or report issues. You may not steal, copy, or redistribute this work.*).  
+Unauthorized copying, plagiarism, or redistribution will result in **DMCA takedown notices, GitHub ban, and legal action**.  
+Sopdu uses **Slint** under the Slint Royalty-free Desktop, Mobile, and Web Applications License — Made with [Slint](https://slint.dev).
 
-- **Allowed:** Download and run the compiled `.exe` binaries; fork on GitHub to report issues or submit pull requests back to upstream.
-- **Prohibited:** Stealing, copying, rebranding, redistributing, or creating derivative/competing works from this codebase without written permission from **JOJIN JOHN**. Violations are subject to **DMCA takedown, GitHub ban, and legal action**.
+<p align="center">
+  <sub>Developed by <strong>JOJIN JOHN</strong> · <a href="mailto:jojinn1709@gmail.com">jojinn1709@gmail.com</a> · <a href="LICENSE">LICENSE</a> · <a href="PLAN.md">PLAN.md</a> · <a href="docs/CODE_SIGNING.md">CODE_SIGNING.md</a></sub>
+</p>
