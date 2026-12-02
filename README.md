@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/jojin1709/sopdu-antivirus/releases/latest"><img src="https://img.shields.io/github/v/release/jojin1709/sopdu-antivirus?style=flat-square&color=0A84FF" alt="Latest Release"></a>
+  <a href="https://github.com/jojin1709/sopdu-antivirus/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/jojin1709/sopdu-antivirus/release.yml?branch=main&style=flat-square&label=build" alt="Build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Source--Available-30363d?style=flat-square" alt="License"></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Built%20with-Rust-000000?style=flat-square&logo=rust" alt="Built with Rust"></a>
   <a href="https://slint.dev"><img src="https://img.shields.io/badge/Made%20with-Slint-2379F4?style=flat-square" alt="Made with Slint"></a>
