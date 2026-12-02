@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sopdu — Guardian of your frontier.</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="frontier-bg"></canvas>
+  <div class="ambient-glow"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <a class="brand" href="#top" data-jump="0">
+      <img src="assets/logo.png" alt="Sopdu Logo" />
+      <span>Sopdu</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#engine" data-jump="1">Engine</a>
+      <a href="#shield" data-jump="2">Real-Time</a>
+      <a href="#quarantine" data-jump="3">Quarantine</a>
+      <a href="#architecture" data-jump="4">Architecture</a>
+      <a href="#download" data-jump="5">Sponsors</a>
+    </nav>
+    <a class="btn-pill btn-primary" href="https://github.com/jojin1709/sopdu-antivirus/releases/latest">
+      Download Setup.exe
+    </a>
+  </header>
+
+  <!-- 3D Scroll Runway -->
+  <main id="scroll-runway">
+    <div id="stage">
+
+      <!-- LAYER 0: Hero Emblem Portal -->
+      <section class="layer is-active">
+        <div class="portal-emblem">
+          <div class="portal-ring"></div>
+          <div class="portal-ring ring-2"></div>
+          <div class="portal-logo-wrap">
+            <img src="assets/logo.png" alt="Sopdu Feather Emblem" />
+          </div>
+        </div>
+        <h1 class="hero-title">Sopdu</h1>
+        <p class="hero-tag">Guardian of your frontier.</p>
+        <p class="hero-sub">
+          A native Windows 10/11 (x64) defensive antivirus built in pure Rust &amp; Slint — zero Electron overhead, YARA-X rules, PE heuristics, and AES-256-GCM quarantine.
+        </p>
+        <div class="scroll-cue">Scroll to fly through the frontier ↓</div>
+      </section>
+
+      <!-- LAYER 1: Scan Engine & YARA-X -->
+      <section class="layer">
+        <div class="eyebrow">01 · Detection Engine</div>
+        <h2 class="layer-heading">Panic-Free Speed Meets Deep Inspection</h2>
+        <p class="layer-desc">
+          Built with bounded file reads, zero-panic error handling, and multi-threaded scanning across Quick, Full, and Custom targets.
+        </p>
+        <div class="card-grid">
+          <div class="depth-card">
+            <span class="badge">1,543 MB/s SHA-256</span>
+            <h3>Sorted Signature DB</h3>
+            <p>O(log N) binary-searched hash database with bundled EICAR verification and MalwareBazaar list importer.</p>
+          </div>
+          <div class="depth-card">
+            <span class="badge">YARA-X Rules</span>
+            <h3>Pattern &amp; Script Rules</h3>
+            <p>Thread-safe compiled <code>.yar</code> rulesets scanning files and scripts without risking engine panics.</p>
+          </div>
+          <div class="depth-card">
+            <span class="badge">0–100 Risk Score</span>
+            <h3>PE Static Heuristics</h3>
+            <p>Per-section Shannon entropy, packer detection, suspicious API imports, and signed Microsoft binary allowlist.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYER 2: Real-Time & Ransomware Shield -->
+      <section class="layer">
+        <div class="eyebrow">02 · Active Defense</div>
+        <h2 class="layer-heading">Low-CPU Real-Time &amp; Ransomware Shield</h2>
+        <p class="layer-desc">
+          Continuous protection running at <code>BELOW_NORMAL</code> thread priority so your system stays fast while your files stay safe.
+        </p>
+        <div class="card-grid">
+          <div class="depth-card">
+            <span class="badge">400 ms Debounce</span>
+            <h3>Execute-Adjacent Watch</h3>
+            <p>Monitors Downloads, Desktop, Documents, and Temp with a bounded 512-item queue and 5 s cooldown.</p>
+          </div>
+          <div class="depth-card">
+            <span class="badge">Ransomware Shield</span>
+            <h3>Mass-Modification Guard</h3>
+            <p>Detects encryption bursts and known ransomware extensions inside your protected user folders.</p>
+          </div>
+          <div class="depth-card">
+            <span class="badge">USB &amp; MOTW</span>
+            <h3>USB &amp; Download Guard</h3>
+            <p>Auto-scans newly inserted USB drives and inspects Windows Mark-of-the-Web (<code>Zone.Identifier</code>) downloads.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYER 3: Quarantine & Self-Protection -->
+      <section class="layer">
+        <div class="eyebrow">03 · Containment &amp; Integrity</div>
+        <h2 class="layer-heading">AES-256-GCM Vault &amp; Self-Protection</h2>
+        <p class="layer-desc">
+          Detected threats are encrypted, stripped of execute permissions, and isolated with full JSON metadata for safe restore or permanent deletion.
+        </p>
+        <div class="card-grid">
+          <div class="depth-card">
+            <span class="badge">AES-256-GCM</span>
+            <h3>Encrypted Quarantine</h3>
+            <p>Per-file random 96-bit nonces, <code>icacls</code> execute-right stripping, and SHA-256 integrity verification on restore.</p>
+          </div>
+          <div class="depth-card">
+            <span class="badge">Ed25519 Signed</span>
+            <h3>Verified Updates</h3>
+            <p>Signature update manifests are strictly verified with Ed25519 before touching the live database.</p>
+          </div>
+          <div class="depth-card">
+            <span class="badge">SCM &amp; File ACLs</span>
+            <h3>Tamper Detection</h3>
+            <p>Hardened Windows Service SDDL, <code>ProgramData\Sopdu</code> ACLs, and runtime integrity manifests.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYER 4: Privilege-Separated Architecture -->
+      <section class="layer">
+        <div class="eyebrow">04 · Clean Architecture</div>
+        <h2 class="layer-heading">Privilege-Separated by Design</h2>
+        <p class="layer-desc">
+          The Slint desktop UI runs as a standard unprivileged user and talks exclusively over a Windows named pipe. Closing the UI never stops protection.
+        </p>
+        <div class="arch-flow">
+          <div class="arch-node">
+            <strong>sopdu-ui (Slint)</strong>
+            <span>Standard User · Light &amp; Dark Apple-style UI · Tray &amp; Toasts</span>
+          </div>
+          <div class="arch-arrow">⇄</div>
+          <div class="arch-node">
+            <strong>sopdu-ipc</strong>
+            <span>\\.\pipe\SopduService · Framed JSON · Live Progress Stream</span>
+          </div>
+          <div class="arch-arrow">⇄</div>
+          <div class="arch-node">
+            <strong>sopdu-service</strong>
+            <span>SYSTEM Windows Service · Real-Time Watcher · USB · Scheduler</span>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node">
+            <strong>sopdu-engine</strong>
+            <span>YARA-X · PE Analysis · Quarantine · Persistence &amp; Reports</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYER 5: Final CTA, Sponsors & Copyright -->
+      <section class="layer">
+        <div class="portal-emblem" style="width: 112px; height: 112px; margin-bottom: 18px;">
+          <div class="portal-ring"></div>
+          <div class="portal-logo-wrap" style="width: 82px; height: 82px; border-radius: 22px;">
+            <img src="assets/logo.png" alt="Sopdu Logo" style="width: 56px; height: 56px;" />
+          </div>
+        </div>
+        <h2 class="layer-heading">Ready to Guard Your Frontier.</h2>
+        <p class="layer-desc" style="margin-bottom: 20px;">
+          Windows 10 / 11 (x64) · Built in India 🇮🇳 by <strong>JOJIN JOHN</strong>
+        </p>
+        <div class="cta-row">
+          <a class="btn-pill btn-primary" href="https://github.com/jojin1709/sopdu-antivirus/releases/latest">
+            Download SopduSetup.exe
+          </a>
+          <a class="btn-pill btn-secondary" href="https://github.com/jojin1709/sopdu-antivirus">
+            GitHub Repository
+          </a>
+        </div>
+        <div class="sponsor-box">
+          <p><strong>Sponsor Sopdu</strong> — Help cover EV code-signing certificates, WHQL driver attestation, and ongoing threat research.</p>
+          <div class="cta-row" style="margin-bottom: 0;">
+            <a class="btn-pill btn-secondary" href="https://github.com/sponsors/jojin1709">❤️ Sponsor on GitHub</a>
+            <a class="btn-pill btn-secondary" href="https://buymeacoffee.com/jojin1709">☕ Buy Me a Coffee</a>
+          </div>
+        </div>
+        <div class="footer-note">
+          Copyright © 2026 <strong>JOJIN JOHN</strong> · Source-Available (<a href="https://github.com/jojin1709/sopdu-antivirus/blob/main/LICENSE">LICENSE</a>) — Run <code>.exe</code> &amp; upstream PRs only. No copying or redistribution.
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Bottom Progress HUD -->
+  <div class="hud" aria-label="Scroll progress">
+    <button class="hud-dot active" title="Intro"></button>
+    <button class="hud-dot" title="Engine"></button>
+    <button class="hud-dot" title="Real-Time"></button>
+    <button class="hud-dot" title="Quarantine"></button>
+    <button class="hud-dot" title="Architecture"></button>
+    <button class="hud-dot" title="Download"></button>
+    <span class="hud-pct" id="hud-pct">0%</span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

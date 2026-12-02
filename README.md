@@ -9,6 +9,7 @@
 <p align="center"><em>A native Windows 10/11 (x64) defensive antivirus with a calm Apple-style Slint desktop UI and a privileged <code>SYSTEM</code> Windows Service, built in pure Rust.</em></p>
 
 <p align="center">
+  <a href="https://jojin1709.github.io/sopdu-antivirus/"><img src="https://img.shields.io/badge/Website-jojin1709.github.io%2Fsopdu--antivirus-214fc4?style=flat-square" alt="Website"></a>
   <a href="https://github.com/jojin1709/sopdu-antivirus/releases/latest"><img src="https://img.shields.io/github/v/release/jojin1709/sopdu-antivirus?style=flat-square&color=0A84FF" alt="Latest Release"></a>
   <a href="https://github.com/jojin1709/sopdu-antivirus/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/jojin1709/sopdu-antivirus/release.yml?branch=main&style=flat-square&label=build" alt="Build"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Source--Available-30363d?style=flat-square" alt="License"></a>
@@ -22,6 +23,7 @@
 <p align="center">Pure Rust + Slint · Zero Electron overhead · YARA-X + PE Heuristics · AES-256-GCM Quarantine · Named-Pipe Privilege Separation</p>
 
 <p align="center">
+  <a href="https://jojin1709.github.io/sopdu-antivirus/">Website</a> ·
   <a href="#why-sopdu">Features</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#building--running">Build &amp; Run</a> ·
