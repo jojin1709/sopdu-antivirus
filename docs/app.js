@@ -5,12 +5,17 @@
   const layers = Array.from(document.querySelectorAll(".layer"));
   const dots = Array.from(document.querySelectorAll(".hud-dot"));
   const pctLabel = document.getElementById("hud-pct");
+  const autoplayBtn = document.getElementById("autoplay-btn");
+  const autoplayIcon = document.getElementById("autoplay-icon");
+  const autoplayLabel = document.getElementById("autoplay-label");
   const canvas = document.getElementById("frontier-bg");
   const ctx = canvas.getContext("2d");
 
   const layerCount = layers.length;
   let targetProgress = 0;
   let currentProgress = 0;
+  let autoplaying = false;
+  let lastTimestamp = null;
 
   // Soft blue frontier particles
   const particles = Array.from({ length: 85 }, () => ({
@@ -26,7 +31,34 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
 
+  function setAutoplay(on) {
+    autoplaying = on;
+    if (autoplayBtn) autoplayBtn.classList.toggle("playing", on);
+    if (autoplayLabel) autoplayLabel.textContent = on ? "Pause" : "Autoplay";
+    if (autoplayIcon) {
+      autoplayIcon.innerHTML = on
+        ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+        : '<polygon points="6 4 20 12 6 20 6 4"/>';
+    }
+  }
+
+  if (autoplayBtn) {
+    autoplayBtn.addEventListener("click", () => {
+      if (!autoplaying && currentProgress >= 0.98) {
+        window.scrollTo({ top: 0 });
+        targetProgress = 0;
+        currentProgress = 0;
+      }
+      setAutoplay(!autoplaying);
+    });
+  }
+
+  // Stop autoplay if the user manually scrolls with wheel or touch
+  window.addEventListener("wheel", () => { if (autoplaying) setAutoplay(false); }, { passive: true });
+  window.addEventListener("touchstart", () => { if (autoplaying) setAutoplay(false); }, { passive: true });
+
   function updateTargetScroll() {
+    if (autoplaying) return;
     const maxScroll = Math.max(1, runway.offsetHeight - window.innerHeight);
     targetProgress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
   }
@@ -34,6 +66,7 @@
   updateTargetScroll();
 
   function jumpToLayer(index) {
+    setAutoplay(false);
     const maxScroll = Math.max(1, runway.offsetHeight - window.innerHeight);
     const targetY = (index / (layerCount - 1)) * maxScroll;
     window.scrollTo({ top: targetY, behavior: "smooth" });
@@ -48,7 +81,19 @@
     });
   });
 
-  function renderFrame() {
+  function renderFrame(ts) {
+    const dt = lastTimestamp ? Math.min(0.05, (ts - lastTimestamp) / 1000) : 0.016;
+    lastTimestamp = ts;
+
+    if (autoplaying) {
+      targetProgress = Math.min(1, targetProgress + dt / 15); // 15-second cinematic tour
+      const maxScroll = Math.max(1, runway.offsetHeight - window.innerHeight);
+      window.scrollTo(0, targetProgress * maxScroll);
+      if (targetProgress >= 1) {
+        setAutoplay(false);
+      }
+    }
+
     const prev = currentProgress;
     currentProgress += (targetProgress - currentProgress) * 0.09;
     const velocity = Math.abs(currentProgress - prev) * 60;
