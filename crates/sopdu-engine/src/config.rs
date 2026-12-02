@@ -144,11 +144,17 @@ pub struct EngineConfig {
 impl Default for EngineConfig {
     fn default() -> Self {
         let base = default_program_data_dir();
+        let local_rules = PathBuf::from("rules");
+        let rules_dir = if local_rules.exists() {
+            local_rules
+        } else {
+            base.join("rules")
+        };
         Self {
             max_file_size_bytes: DEFAULT_MAX_FILE_SIZE_BYTES,
             scan_threads: 0,
             signature_db_path: base.join("signatures.db"),
-            rules_dir: PathBuf::from("rules"),
+            rules_dir,
             quarantine_dir: base.join("quarantine"),
             log_dir: base.join("logs"),
             risk_threshold: 50,

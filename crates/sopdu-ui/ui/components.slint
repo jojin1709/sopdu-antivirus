@@ -3,17 +3,20 @@
 export global Theme {
     in-out property <bool> dark-mode: false;
 
-    out property <color> bg-canvas: dark-mode ? #0F172A : #F5F7FA;
-    out property <color> bg-sidebar: dark-mode ? #111827 : #FFFFFF;
+    out property <color> bg-canvas: dark-mode ? #0F172A : #FFFFFF;
+    out property <color> bg-sidebar-top: dark-mode ? #111827 : #EFF5FE;
+    out property <color> bg-sidebar-bot: dark-mode ? #0F172A : #E4EEFB;
     out property <color> bg-card: dark-mode ? #1E293B : #FFFFFF;
-    out property <color> bg-subtle: dark-mode ? #273549 : #EEF2F7;
-    out property <color> border: dark-mode ? #334155 : #E2E8F0;
+    out property <color> bg-subtle: dark-mode ? #263348 : #F4F7FC;
+    out property <color> bg-nav-active: dark-mode ? #1E3A5F : #DCE8FA;
+    out property <color> border: dark-mode ? #334155 : #E6ECF5;
 
     out property <color> text-primary: dark-mode ? #F8FAFC : #0F172A;
-    out property <color> text-secondary: dark-mode ? #94A3B8 : #64748B;
+    out property <color> text-secondary: dark-mode ? #94A3B8 : #5E6E85;
 
-    out property <color> accent: #0A84FF;
-    out property <color> accent-soft: dark-mode ? #1E3A5F : #E8F2FF;
+    out property <color> accent: #1A73E8;
+    out property <color> accent-hover: #155EC2;
+    out property <color> accent-soft: dark-mode ? #1E3A5F : #E8F1FE;
     out property <color> safe: #10B981;
     out property <color> safe-soft: dark-mode ? #064E3B : #E6F9F1;
     out property <color> warn: #F59E0B;
@@ -29,24 +32,46 @@ export component StatusCard inherits Rectangle {
     border-color: Theme.border;
 }
 
-export component PrimaryButton inherits Rectangle {
+export component PillPrimaryButton inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
-    in property <color> fill-color: Theme.accent;
+    in property <string> icon-kind: "bolt"; // "bolt", "none"
     callback clicked();
 
-    height: 38px;
-    border-radius: 10px;
-    background: !enabled ? Theme.bg-subtle : (ta.has-hover ? fill-color.darker(0.1) : fill-color);
+    height: 40px;
+    border-radius: 20px;
+    background: !enabled ? Theme.bg-subtle : (ta.has-hover ? Theme.accent-hover : Theme.accent);
     animate background { duration: 150ms; easing: ease-out; }
 
-    Text {
-        text: label;
-        color: enabled ? #FFFFFF : Theme.text-secondary;
-        font-size: 13px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding-left: 20px;
+        padding-right: 20px;
+
+        if icon-kind == "bolt" : Path {
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: enabled ? #FFFFFF : Theme.text-secondary;
+            MoveTo { x: 13; y: 2; }
+            LineTo { x: 4; y: 14; }
+            LineTo { x: 11; y: 14; }
+            LineTo { x: 10; y: 22; }
+            LineTo { x: 20; y: 10; }
+            LineTo { x: 13; y: 10; }
+            Close {}
+        }
+
+        Text {
+            text: label;
+            color: enabled ? #FFFFFF : Theme.text-secondary;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
     }
 
     ta := TouchArea {
@@ -56,26 +81,70 @@ export component PrimaryButton inherits Rectangle {
     }
 }
 
-export component SecondaryButton inherits Rectangle {
+export component PillSecondaryButton inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
     in property <bool> destructive: false;
+    in property <string> icon-kind: "none"; // "screen", "sliders", "none"
     callback clicked();
 
-    height: 36px;
-    border-radius: 10px;
+    height: 40px;
+    border-radius: 20px;
     border-width: 1px;
     border-color: destructive ? Theme.danger.with-alpha(0.35) : Theme.border;
     background: !enabled ? Theme.bg-subtle : (ta.has-hover ? (destructive ? Theme.danger-soft : Theme.bg-subtle) : Theme.bg-card);
     animate background { duration: 150ms; easing: ease-out; }
 
-    Text {
-        text: label;
-        color: !enabled ? Theme.text-secondary : (destructive ? Theme.danger : Theme.text-primary);
-        font-size: 13px;
-        font-weight: 500;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding-left: 18px;
+        padding-right: 18px;
+
+        if icon-kind == "screen" : Path {
+            width: 15px;
+            height: 15px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: Theme.text-primary;
+            stroke-width: 2px;
+            fill: transparent;
+            MoveTo { x: 3; y: 5; }
+            LineTo { x: 21; y: 5; }
+            LineTo { x: 21; y: 17; }
+            LineTo { x: 3; y: 17; }
+            Close {}
+            MoveTo { x: 8; y: 21; }
+            LineTo { x: 16; y: 21; }
+            MoveTo { x: 12; y: 17; }
+            LineTo { x: 12; y: 21; }
+        }
+
+        if icon-kind == "sliders" : Path {
+            width: 15px;
+            height: 15px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: Theme.text-primary;
+            stroke-width: 2px;
+            fill: transparent;
+            MoveTo { x: 4; y: 7; }
+            LineTo { x: 20; y: 7; }
+            MoveTo { x: 4; y: 12; }
+            LineTo { x: 20; y: 12; }
+            MoveTo { x: 4; y: 17; }
+            LineTo { x: 20; y: 17; }
+        }
+
+        Text {
+            text: label;
+            color: !enabled ? Theme.text-secondary : (destructive ? Theme.danger : Theme.text-primary);
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
     }
 
     ta := TouchArea {
@@ -83,25 +152,37 @@ export component SecondaryButton inherits Rectangle {
         mouse-cursor: enabled ? pointer : default;
         clicked => { root.clicked(); }
     }
+}
+
+export component PrimaryButton inherits PillPrimaryButton {
+    icon-kind: "none";
+    height: 36px;
+    border-radius: 10px;
+}
+
+export component SecondaryButton inherits PillSecondaryButton {
+    icon-kind: "none";
+    height: 36px;
+    border-radius: 10px;
 }
 
 export component ToggleSwitch inherits Rectangle {
     in-out property <bool> checked: false;
     callback toggled(bool);
 
-    width: 46px;
-    height: 26px;
-    border-radius: 13px;
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
     background: checked ? Theme.accent : Theme.border;
     animate background { duration: 180ms; easing: ease-in-out; }
 
     Rectangle {
-        width: 20px;
-        height: 20px;
-        border-radius: 10px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
         background: #FFFFFF;
         y: 3px;
-        x: checked ? 23px : 3px;
+        x: checked ? 21px : 3px;
         animate x { duration: 180ms; easing: ease-in-out; }
     }
 
@@ -114,28 +195,167 @@ export component ToggleSwitch inherits Rectangle {
     }
 }
 
+export component NavIcon inherits Rectangle {
+    in property <string> kind: "home";
+    in property <bool> active: false;
+
+    width: 18px;
+    height: 18px;
+
+    if kind == "home" : Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: active ? Theme.accent : transparent;
+        stroke: active ? Theme.accent : Theme.text-secondary;
+        stroke-width: 1.8px;
+        MoveTo { x: 3; y: 10; }
+        LineTo { x: 12; y: 3; }
+        LineTo { x: 21; y: 10; }
+        LineTo { x: 21; y: 20; }
+        LineTo { x: 15; y: 20; }
+        LineTo { x: 15; y: 14; }
+        LineTo { x: 9; y: 14; }
+        LineTo { x: 9; y: 20; }
+        LineTo { x: 3; y: 20; }
+        Close {}
+    }
+
+    if kind == "scan" : Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: active ? Theme.accent : Theme.text-secondary;
+        stroke-width: 2px;
+        MoveTo { x: 11; y: 4; }
+        ArcTo { radius-x: 7; radius-y: 7; x: 11; y: 18; sweep: true; }
+        ArcTo { radius-x: 7; radius-y: 7; x: 11; y: 4; sweep: true; }
+        MoveTo { x: 16; y: 16; }
+        LineTo { x: 21; y: 21; }
+    }
+
+    if kind == "shield" : Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: active ? Theme.accent : Theme.text-secondary;
+        stroke-width: 1.8px;
+        MoveTo { x: 12; y: 3; }
+        LineTo { x: 19; y: 6; }
+        LineTo { x: 19; y: 11; }
+        CubicTo { control-1-x: 19; control-1-y: 16; control-2-x: 16; control-2-y: 19.5; x: 12; y: 21; }
+        CubicTo { control-1-x: 8; control-1-y: 19.5; control-2-x: 5; control-2-y: 16; x: 5; y: 11; }
+        LineTo { x: 5; y: 6; }
+        Close {}
+    }
+
+    if kind == "quarantine" : Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: active ? Theme.accent : Theme.text-secondary;
+        stroke-width: 1.8px;
+        MoveTo { x: 4; y: 7; }
+        LineTo { x: 20; y: 7; }
+        LineTo { x: 20; y: 20; }
+        LineTo { x: 4; y: 20; }
+        Close {}
+        MoveTo { x: 3; y: 4; }
+        LineTo { x: 21; y: 4; }
+        MoveTo { x: 9; y: 12; }
+        LineTo { x: 15; y: 12; }
+    }
+
+    if kind == "history" : Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: active ? Theme.accent : Theme.text-secondary;
+        stroke-width: 1.8px;
+        MoveTo { x: 12; y: 4; }
+        ArcTo { radius-x: 8; radius-y: 8; x: 12; y: 20; sweep: true; }
+        ArcTo { radius-x: 8; radius-y: 8; x: 12; y: 4; sweep: true; }
+        MoveTo { x: 12; y: 8; }
+        LineTo { x: 12; y: 12; }
+        LineTo { x: 15; y: 14; }
+    }
+
+    if kind == "tools" : Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: active ? Theme.accent : Theme.text-secondary;
+        stroke-width: 1.8px;
+        MoveTo { x: 14.5; y: 6.5; }
+        LineTo { x: 6; y: 15; }
+        LineTo { x: 9; y: 18; }
+        LineTo { x: 17.5; y: 9.5; }
+        Close {}
+    }
+
+    if kind == "settings" : Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: active ? Theme.accent : Theme.text-secondary;
+        stroke-width: 1.8px;
+        MoveTo { x: 12; y: 8; }
+        ArcTo { radius-x: 4; radius-y: 4; x: 12; y: 16; sweep: true; }
+        ArcTo { radius-x: 4; radius-y: 4; x: 12; y: 8; sweep: true; }
+        MoveTo { x: 12; y: 3; }
+        LineTo { x: 12; y: 5; }
+        MoveTo { x: 12; y: 19; }
+        LineTo { x: 12; y: 21; }
+        MoveTo { x: 3; y: 12; }
+        LineTo { x: 5; y: 12; }
+        MoveTo { x: 19; y: 12; }
+        LineTo { x: 21; y: 12; }
+    }
+}
+
 export component NavItem inherits Rectangle {
     in property <string> label;
+    in property <string> icon-kind: "home";
     in property <bool> active: false;
     in property <int> badge: 0;
     callback clicked();
 
     height: 40px;
     border-radius: 10px;
-    background: active ? Theme.accent-soft : (ta.has-hover ? Theme.bg-subtle : transparent);
+    background: active ? Theme.bg-nav-active : (ta.has-hover ? Theme.bg-nav-active.with-alpha(0.5) : transparent);
     animate background { duration: 140ms; easing: ease-out; }
+
+    if active : Rectangle {
+        x: 0px;
+        y: 10px;
+        width: 3px;
+        height: 20px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
 
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 12px;
-        spacing: 10px;
+        spacing: 12px;
 
-        Rectangle {
-            width: 8px;
-            height: 8px;
-            border-radius: 4px;
+        NavIcon {
+            kind: icon-kind;
+            active: root.active;
             y: (parent.height - self.height) / 2;
-            background: active ? Theme.accent : Theme.text-secondary.with-alpha(0.4);
         }
 
         Text {
@@ -170,27 +390,44 @@ export component NavItem inherits Rectangle {
     }
 }
 
-export component ShieldBadge inherits Rectangle {
-    // 0 = Protected, 1 = AtRisk, 2 = Scanning
+export component HeroShield inherits Rectangle {
+    // 0 = Protected (Blue Shield + Check), 1 = AtRisk/Offline (Amber Shield + !), 2 = Scanning (Blue Pulse)
     in property <int> state: 0;
 
-    width: 112px;
-    height: 112px;
-    border-radius: 56px;
-    background: state == 0 ? Theme.safe-soft : (state == 1 ? Theme.warn-soft : Theme.accent-soft);
-    border-width: 2px;
-    border-color: state == 0 ? Theme.safe : (state == 1 ? Theme.warn : Theme.accent);
-    animate background { duration: 250ms; }
-    animate border-color { duration: 250ms; }
+    width: 148px;
+    height: 148px;
 
+    // Outer subtle halo ring
+    Rectangle {
+        width: 148px;
+        height: 148px;
+        border-radius: 74px;
+        background: state == 1 ? Theme.warn.with-alpha(0.08) : Theme.accent.with-alpha(0.07);
+    }
+
+    // Inner halo ring
+    Rectangle {
+        width: 118px;
+        height: 118px;
+        x: 15px;
+        y: 15px;
+        border-radius: 59px;
+        background: state == 1 ? Theme.warn.with-alpha(0.14) : Theme.accent.with-alpha(0.13);
+    }
+
+    // Shield vector
     Path {
-        width: 54px;
-        height: 54px;
+        width: 82px;
+        height: 88px;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         viewbox-width: 24;
         viewbox-height: 24;
-        fill: state == 0 ? Theme.safe : (state == 1 ? Theme.warn : Theme.accent);
+        fill: state == 1
+            ? @linear-gradient(150deg, #FBBF24 0%, #D97706 100%)
+            : @linear-gradient(150deg, #4EA1FF 0%, #1665E0 100%);
+        stroke: #FFFFFF.with-alpha(0.7);
+        stroke-width: 0.6px;
         MoveTo { x: 12; y: 2; }
         LineTo { x: 20; y: 5; }
         LineTo { x: 20; y: 11; }
@@ -199,10 +436,121 @@ export component ShieldBadge inherits Rectangle {
         LineTo { x: 4; y: 5; }
         Close {}
     }
+
+    // Checkmark (Protected / Scanning)
+    if state != 1 : Path {
+        width: 34px;
+        height: 34px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: #FFFFFF;
+        stroke-width: 3px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        MoveTo { x: 6; y: 12.5; }
+        LineTo { x: 10.5; y: 17; }
+        LineTo { x: 18; y: 8; }
+    }
+
+    // Exclamation mark (AtRisk / Service Offline)
+    if state == 1 : Path {
+        width: 34px;
+        height: 34px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: transparent;
+        stroke: #FFFFFF;
+        stroke-width: 3px;
+        stroke-line-cap: round;
+        MoveTo { x: 12; y: 7; }
+        LineTo { x: 12; y: 13.5; }
+        MoveTo { x: 12; y: 17.5; }
+        LineTo { x: 12; y: 18; }
+    }
+}
+
+export component QuickToggleCard inherits StatusCard {
+    in property <string> title;
+    in-out property <bool> checked: false;
+    in property <string> icon-kind: "shield"; // "bolt", "lock", "usb", "clock", "shield"
+    callback toggled(bool);
+
+    height: 112px;
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.accent-soft;
+                Path {
+                    width: 18px;
+                    height: 18px;
+                    x: 9px;
+                    y: 9px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    fill: transparent;
+                    stroke: Theme.accent;
+                    stroke-width: 2px;
+                    MoveTo { x: 12; y: 3; }
+                    LineTo { x: 19; y: 6; }
+                    LineTo { x: 19; y: 11; }
+                    CubicTo { control-1-x: 19; control-1-y: 16; control-2-x: 16; control-2-y: 19.5; x: 12; y: 21; }
+                    CubicTo { control-1-x: 8; control-1-y: 19.5; control-2-x: 5; control-2-y: 16; x: 5; y: 11; }
+                    LineTo { x: 5; y: 6; }
+                    Close {}
+                }
+            }
+
+            Text {
+                text: title;
+                color: Theme.text-primary;
+                font-size: 13px;
+                font-weight: 600;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+
+        HorizontalLayout {
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                y: (parent.height - self.height) / 2;
+                background: checked ? Theme.safe : Theme.warn;
+            }
+            Text {
+                text: checked ? "  On" : "  Off";
+                color: Theme.text-secondary;
+                font-size: 12px;
+                font-weight: 500;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            ToggleSwitch {
+                checked <=> root.checked;
+                toggled(val) => { root.toggled(val); }
+            }
+        }
+    }
 }
 
 export component ProgressRing inherits Rectangle {
-    in property <float> progress: 0.0; // 0.0 to 100.0
+    in property <float> progress: 0.0;
     in property <bool> scanning: false;
     in property <bool> paused: false;
 
@@ -212,7 +560,6 @@ export component ProgressRing inherits Rectangle {
     width: 170px;
     height: 170px;
 
-    // Background track
     Path {
         width: parent.width;
         height: parent.height;
@@ -226,7 +573,6 @@ export component ProgressRing inherits Rectangle {
         ArcTo { radius-x: 42; radius-y: 42; x: 50; y: 8; sweep: true; }
     }
 
-    // Active progress arc
     if clamped > 0.5 : Path {
         width: parent.width;
         height: parent.height;

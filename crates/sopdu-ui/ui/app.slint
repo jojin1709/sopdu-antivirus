@@ -1,7 +1,8 @@
 import { ListView } from "std-widgets.slint";
 import {
-    Theme, StatusCard, PrimaryButton, SecondaryButton,
-    ToggleSwitch, NavItem, ShieldBadge, ProgressRing
+    Theme, StatusCard, PillPrimaryButton, PillSecondaryButton,
+    PrimaryButton, SecondaryButton, ToggleSwitch, NavItem,
+    HeroShield, QuickToggleCard, ProgressRing
 } from "components.slint";
 
 export struct QuarantineRow {
@@ -28,38 +29,40 @@ export struct PersistenceRow {
 
 export component AppWindow inherits Window {
     title: "Sopdu — Guardian of your frontier.";
-    min-width: 960px;
-    min-height: 640px;
-    preferred-width: 1080px;
+    icon: @image-url("../assets/logo.png");
+    min-width: 980px;
+    min-height: 650px;
+    preferred-width: 1120px;
     preferred-height: 700px;
     background: Theme.bg-canvas;
 
-    // Navigation: 0=Dashboard, 1=Scan, 2=Protection, 3=Quarantine, 4=History, 5=Settings
+    // Navigation: 0=Dashboard, 1=Scan, 2=Protection, 3=Quarantine, 4=History, 5=Settings, 6=Tools
     in-out property <int> active-tab: 0;
     in-out property <bool> dark-mode <=> Theme.dark-mode;
 
     // Service connection & status
     in-out property <bool> service-connected: false;
-    in-out property <int> protection-state: 0; // 0=Protected, 1=AtRisk, 2=Scanning
+    in-out property <int> protection-state: 1; // 0=Protected, 1=AtRisk/Offline, 2=Scanning
     in-out property <bool> real-time-enabled: true;
     in-out property <bool> usb-auto-scan-enabled: true;
     in-out property <bool> ransomware-shield-enabled: true;
     in-out property <bool> schedule-enabled: false;
-    in-out property <string> report-export-path: "C:\\ProgramData\\Sopdu\\sopdu-report.html";
-    in-out property <string> tools-status: "";
     in-out property <string> excluded-paths-text: "";
     in-out property <string> excluded-exts-text: "";
+    in-out property <string> report-export-path: "C:\\ProgramData\\Sopdu\\sopdu-report.html";
+    in-out property <string> tools-status: "";
     in-out property <int> quarantine-count: 0;
     in-out property <int> signature-count: 0;
     in-out property <int> yara-rules-count: 0;
     in-out property <int> threats-total: 0;
-    in-out property <string> status-banner: "All real-time shields active";
+    in-out property <string> last-scan-label: "Last scan: Not yet run";
+    in-out property <string> status-banner: "Connecting to SopduService...";
 
     // Live scan state
     in-out property <bool> scan-active: false;
     in-out property <bool> scan-paused: false;
     in-out property <float> scan-progress: 0.0;
-    in-out property <string> scan-current-file: "No active scan";
+    in-out property <string> scan-current-file: "Ready to scan";
     in-out property <int> scan-files-done: 0;
     in-out property <int> scan-files-total: 0;
     in-out property <int> scan-threats-found: 0;
@@ -81,67 +84,53 @@ export component AppWindow inherits Window {
     callback toggle-usb-auto-scan(bool);
     callback toggle-ransomware-shield(bool);
     callback toggle-schedule(bool);
+    callback save-exclusions(string, string);
     callback scan-persistence();
     callback export-report(string, bool);
-    callback save-exclusions(string, string);
     callback refresh-quarantine();
     callback restore-quarantine(string);
     callback delete-quarantine(string);
     callback refresh-history();
 
     HorizontalLayout {
-        // Sidebar Navigation
+        // Soft ice-blue Apple-style Sidebar
         Rectangle {
-            width: 230px;
-            background: Theme.bg-sidebar;
+            width: 224px;
+            background: @linear-gradient(180deg, Theme.bg-sidebar-top 0%, Theme.bg-sidebar-bot 100%);
             border-width: 1px;
             border-color: Theme.border;
 
             VerticalLayout {
-                padding: 18px;
-                spacing: 8px;
+                padding: 16px;
+                spacing: 6px;
 
                 HorizontalLayout {
                     spacing: 10px;
-                    padding-bottom: 14px;
-                    Rectangle {
-                        width: 36px;
-                        height: 36px;
-                        border-radius: 10px;
-                        background: #FFFFFF;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        Image {
-                            source: @image-url("../assets/logo.png");
-                            width: 28px;
-                            height: 28px;
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                            image-fit: contain;
-                        }
+                    padding-left: 6px;
+                    padding-top: 4px;
+                    padding-bottom: 16px;
+                    Image {
+                        source: @image-url("../assets/logo.png");
+                        width: 30px;
+                        height: 30px;
+                        image-fit: contain;
+                        y: (parent.height - self.height) / 2;
                     }
-                    VerticalLayout {
-                        spacing: 2px;
-                        alignment: center;
-                        Text {
-                            text: "Sopdu";
-                            color: Theme.text-primary;
-                            font-size: 20px;
-                            font-weight: 700;
-                        }
-                        Text {
-                            text: "Guardian of your frontier.";
-                            color: Theme.text-secondary;
-                            font-size: 11px;
-                        }
+                    Text {
+                        text: "Sopdu";
+                        color: Theme.text-primary;
+                        font-size: 20px;
+                        font-weight: 700;
+                        vertical-alignment: center;
                     }
                 }
 
-                NavItem { label: "Dashboard"; active: active-tab == 0; clicked => { active-tab = 0; } }
-                NavItem { label: "Scan"; active: active-tab == 1; clicked => { active-tab = 1; } }
-                NavItem { label: "Protection"; active: active-tab == 2; clicked => { active-tab = 2; } }
+                NavItem { label: "Dashboard"; icon-kind: "home"; active: active-tab == 0; clicked => { active-tab = 0; } }
+                NavItem { label: "Scan"; icon-kind: "scan"; active: active-tab == 1; clicked => { active-tab = 1; } }
+                NavItem { label: "Protection"; icon-kind: "shield"; active: active-tab == 2; clicked => { active-tab = 2; } }
                 NavItem {
                     label: "Quarantine";
+                    icon-kind: "quarantine";
                     active: active-tab == 3;
                     badge: quarantine-count;
                     clicked => {
@@ -151,39 +140,52 @@ export component AppWindow inherits Window {
                 }
                 NavItem {
                     label: "History";
+                    icon-kind: "history";
                     active: active-tab == 4;
                     clicked => {
                         active-tab = 4;
                         root.refresh-history();
                     }
                 }
-                NavItem { label: "Tools"; active: active-tab == 6; clicked => { active-tab = 6; } }
-                NavItem { label: "Settings"; active: active-tab == 5; clicked => { active-tab = 5; } }
+
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                NavItem { label: "Tools"; icon-kind: "tools"; active: active-tab == 6; clicked => { active-tab = 6; } }
+                NavItem { label: "Settings"; icon-kind: "settings"; active: active-tab == 5; clicked => { active-tab = 5; } }
 
                 Rectangle { vertical-stretch: 1; }
 
-                // Service connection pill
+                // Bottom brand + service status card
                 Rectangle {
-                    height: 36px;
-                    border-radius: 10px;
-                    background: service-connected ? Theme.safe-soft : Theme.warn-soft;
+                    height: 54px;
+                    border-radius: 12px;
+                    background: Theme.bg-card.with-alpha(0.75);
+                    border-width: 1px;
+                    border-color: Theme.border;
                     HorizontalLayout {
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        spacing: 8px;
-                        Rectangle {
-                            width: 8px;
-                            height: 8px;
-                            border-radius: 4px;
+                        padding: 10px;
+                        spacing: 10px;
+                        Image {
+                            source: @image-url("../assets/logo.png");
+                            width: 22px;
+                            height: 22px;
+                            image-fit: contain;
                             y: (parent.height - self.height) / 2;
-                            background: service-connected ? Theme.safe : Theme.warn;
                         }
-                        Text {
-                            text: service-connected ? "Service Connected" : "Service Offline";
-                            color: service-connected ? Theme.safe : Theme.warn;
-                            font-size: 12px;
-                            font-weight: 600;
-                            vertical-alignment: center;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 1px;
+                            horizontal-stretch: 1;
+                            Text { text: "Sopdu"; color: Theme.text-primary; font-size: 12px; font-weight: 600; }
+                            Text {
+                                text: service-connected ? "v0.1.1 • Active" : "v0.1.1 • Offline";
+                                color: service-connected ? Theme.safe : Theme.warn;
+                                font-size: 10px;
+                                font-weight: 500;
+                            }
                         }
                     }
                 }
@@ -197,105 +199,143 @@ export component AppWindow inherits Window {
 
             // TAB 0: DASHBOARD
             if active-tab == 0 : VerticalLayout {
-                padding: 28px;
+                padding-left: 32px;
+                padding-right: 32px;
+                padding-top: 24px;
+                padding-bottom: 24px;
                 spacing: 20px;
 
-                StatusCard {
-                    height: 220px;
-                    HorizontalLayout {
-                        padding: 28px;
-                        spacing: 26px;
+                // Soft decorative hero backdrop
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: 20px;
+                    background: @linear-gradient(180deg, Theme.accent-soft.with-alpha(0.45) 0%, Theme.bg-canvas 100%);
 
-                        ShieldBadge {
-                            state: protection-state;
-                            y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 12px;
+
+                        HorizontalLayout {
+                            alignment: center;
+                            HeroShield {
+                                state: !service-connected ? 1 : protection-state;
+                            }
                         }
 
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 8px;
-                            horizontal-stretch: 1;
+                        Text {
+                            text: !service-connected ? "Service Offline" :
+                                  (protection-state == 0 ? "You're protected" :
+                                  (protection-state == 1 ? "Protection Paused" : "Scanning System..."));
+                            color: Theme.text-primary;
+                            font-size: 30px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                        }
 
-                            Text {
-                                text: protection-state == 0 ? "You are Protected" :
-                                      (protection-state == 1 ? "At Risk — Action Needed" : "Scanning in Progress");
-                                color: Theme.text-primary;
-                                font-size: 26px;
-                                font-weight: 700;
-                            }
-                            Text {
-                                text: status-banner;
-                                color: Theme.text-secondary;
-                                font-size: 14px;
-                            }
-                            HorizontalLayout {
-                                padding-top: 8px;
-                                spacing: 12px;
-                                PrimaryButton {
-                                    width: 150px;
-                                    label: scan-active ? "View Live Scan" : "Quick Scan";
-                                    clicked => {
-                                        active-tab = 1;
-                                        if !scan-active {
-                                            root.start-quick-scan();
-                                        }
+                        Text {
+                            text: !service-connected
+                                ? status-banner
+                                : (last-scan-label + "  •  " + signature-count + " signatures up to date");
+                            color: Theme.text-secondary;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                        }
+
+                        HorizontalLayout {
+                            alignment: center;
+                            padding-top: 6px;
+                            spacing: 12px;
+                            PillPrimaryButton {
+                                label: scan-active ? "View Live Scan" : "Quick Scan";
+                                icon-kind: "bolt";
+                                enabled: service-connected;
+                                clicked => {
+                                    active-tab = 1;
+                                    if !scan-active {
+                                        root.start-quick-scan();
                                     }
                                 }
-                                SecondaryButton {
-                                    width: 130px;
-                                    label: "Custom Scan";
-                                    clicked => { active-tab = 1; }
+                            }
+                            PillSecondaryButton {
+                                label: "Full Scan";
+                                icon-kind: "screen";
+                                enabled: service-connected && !scan-active;
+                                clicked => {
+                                    active-tab = 1;
+                                    root.start-full-scan();
                                 }
+                            }
+                            PillSecondaryButton {
+                                label: "Custom Scan";
+                                icon-kind: "sliders";
+                                clicked => { active-tab = 1; }
                             }
                         }
                     }
                 }
 
+                // 4 Protection Toggle Cards
                 HorizontalLayout {
-                    spacing: 16px;
-                    StatusCard {
-                        height: 110px;
+                    spacing: 14px;
+                    QuickToggleCard {
                         horizontal-stretch: 1;
-                        VerticalLayout {
-                            padding: 18px;
-                            spacing: 6px;
-                            Text { text: "Signatures"; color: Theme.text-secondary; font-size: 12px; }
-                            Text { text: signature-count; color: Theme.text-primary; font-size: 24px; font-weight: 700; }
-                        }
+                        title: "Real-time Protection";
+                        checked <=> real-time-enabled;
+                        toggled(val) => { root.toggle-real-time(val); }
                     }
-                    StatusCard {
-                        height: 110px;
+                    QuickToggleCard {
                         horizontal-stretch: 1;
-                        VerticalLayout {
-                            padding: 18px;
-                            spacing: 6px;
-                            Text { text: "YARA-X Rules"; color: Theme.text-secondary; font-size: 12px; }
-                            Text { text: yara-rules-count; color: Theme.text-primary; font-size: 24px; font-weight: 700; }
-                        }
+                        title: "Ransomware Shield";
+                        checked <=> ransomware-shield-enabled;
+                        toggled(val) => { root.toggle-ransomware-shield(val); }
                     }
-                    StatusCard {
-                        height: 110px;
+                    QuickToggleCard {
                         horizontal-stretch: 1;
-                        VerticalLayout {
-                            padding: 18px;
-                            spacing: 6px;
-                            Text { text: "Quarantined"; color: Theme.text-secondary; font-size: 12px; }
-                            Text { text: quarantine-count; color: Theme.text-primary; font-size: 24px; font-weight: 700; }
-                        }
+                        title: "USB Auto-Scan";
+                        checked <=> usb-auto-scan-enabled;
+                        toggled(val) => { root.toggle-usb-auto-scan(val); }
                     }
-                    StatusCard {
-                        height: 110px;
+                    QuickToggleCard {
                         horizontal-stretch: 1;
-                        VerticalLayout {
-                            padding: 18px;
-                            spacing: 6px;
-                            Text { text: "Threats Found"; color: Theme.text-secondary; font-size: 12px; }
-                            Text { text: threats-total; color: threats-total > 0 ? Theme.warn : Theme.text-primary; font-size: 24px; font-weight: 700; }
-                        }
+                        title: "Daily Scan (02:00)";
+                        checked <=> schedule-enabled;
+                        toggled(val) => { root.toggle-schedule(val); }
                     }
                 }
 
-                Rectangle { vertical-stretch: 1; }
+                // Bottom Summary Strip
+                StatusCard {
+                    height: 52px;
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        spacing: 16px;
+                        Text {
+                            text: threats-total + " threats found";
+                            color: threats-total > 0 ? Theme.danger : Theme.text-primary;
+                            font-size: 13px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: quarantine-count + " quarantined";
+                            color: Theme.text-secondary;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "YARA-X: " + yara-rules-count + " rule file(s)  •  Next scheduled: " + (schedule-enabled ? "02:00 AM" : "Off");
+                            color: Theme.text-secondary;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            horizontal-alignment: right;
+                        }
+                    }
+                }
             }
 
             // TAB 1: SCAN SCREEN
@@ -358,14 +398,16 @@ export component AppWindow inherits Window {
                             HorizontalLayout {
                                 padding-top: 8px;
                                 spacing: 10px;
-                                if !scan-active : PrimaryButton {
-                                    width: 120px;
+                                if !scan-active : PillPrimaryButton {
                                     label: "Quick Scan";
+                                    icon-kind: "bolt";
+                                    enabled: service-connected;
                                     clicked => { root.start-quick-scan(); }
                                 }
-                                if !scan-active : SecondaryButton {
-                                    width: 110px;
+                                if !scan-active : PillSecondaryButton {
                                     label: "Full Scan";
+                                    icon-kind: "screen";
+                                    enabled: service-connected;
                                     clicked => { root.start-full-scan(); }
                                 }
                                 if scan-active && !scan-paused : SecondaryButton {
@@ -407,7 +449,7 @@ export component AppWindow inherits Window {
                             border-radius: 8px;
                             border-width: 1px;
                             border-color: Theme.border;
-                            background: Theme.bg-canvas;
+                            background: Theme.bg-subtle;
                             TextInput {
                                 x: 10px;
                                 width: parent.width - 20px;
@@ -422,7 +464,7 @@ export component AppWindow inherits Window {
                             width: 130px;
                             y: (parent.height - self.height) / 2;
                             label: "Scan Path";
-                            enabled: !scan-active;
+                            enabled: service-connected && !scan-active;
                             clicked => { root.start-custom-scan(custom-scan-path); }
                         }
                     }
@@ -434,7 +476,7 @@ export component AppWindow inherits Window {
             // TAB 2: PROTECTION
             if active-tab == 2 : VerticalLayout {
                 padding: 28px;
-                spacing: 16px;
+                spacing: 14px;
                 Text {
                     text: "Protection Shields";
                     color: Theme.text-primary;
@@ -442,15 +484,15 @@ export component AppWindow inherits Window {
                     font-weight: 700;
                 }
                 StatusCard {
-                    height: 84px;
+                    height: 82px;
                     HorizontalLayout {
                         padding: 20px;
                         VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: center;
                             spacing: 4px;
-                            Text { text: "Real-Time File Protection"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
-                            Text { text: "Monitors Downloads, Desktop, Documents, and Temp folders continuously."; color: Theme.text-secondary; font-size: 12px; }
+                            Text { text: "Real-Time File & Download Protection"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                            Text { text: "Monitors Downloads (MOTW), Desktop, Documents, and Temp at low CPU priority."; color: Theme.text-secondary; font-size: 12px; }
                         }
                         ToggleSwitch {
                             y: (parent.height - self.height) / 2;
@@ -460,25 +502,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 StatusCard {
-                    height: 84px;
-                    HorizontalLayout {
-                        padding: 20px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            spacing: 4px;
-                            Text { text: "USB Auto-Scan on Insert"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
-                            Text { text: "Automatically scans newly inserted removable USB drives at low priority."; color: Theme.text-secondary; font-size: 12px; }
-                        }
-                        ToggleSwitch {
-                            y: (parent.height - self.height) / 2;
-                            checked <=> usb-auto-scan-enabled;
-                            toggled(val) => { root.toggle-usb-auto-scan(val); }
-                        }
-                    }
-                }
-                StatusCard {
-                    height: 84px;
+                    height: 82px;
                     HorizontalLayout {
                         padding: 20px;
                         VerticalLayout {
@@ -496,7 +520,25 @@ export component AppWindow inherits Window {
                     }
                 }
                 StatusCard {
-                    height: 84px;
+                    height: 82px;
+                    HorizontalLayout {
+                        padding: 20px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "USB Auto-Scan on Insert"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                            Text { text: "Automatically scans newly inserted removable USB drives."; color: Theme.text-secondary; font-size: 12px; }
+                        }
+                        ToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked <=> usb-auto-scan-enabled;
+                            toggled(val) => { root.toggle-usb-auto-scan(val); }
+                        }
+                    }
+                }
+                StatusCard {
+                    height: 82px;
                     HorizontalLayout {
                         padding: 20px;
                         VerticalLayout {
@@ -675,7 +717,7 @@ export component AppWindow inherits Window {
                                 border-radius: 8px;
                                 border-width: 1px;
                                 border-color: Theme.border;
-                                background: Theme.bg-canvas;
+                                background: Theme.bg-subtle;
                                 TextInput {
                                     x: 10px;
                                     width: parent.width - 20px;
@@ -696,7 +738,7 @@ export component AppWindow inherits Window {
                                 border-radius: 8px;
                                 border-width: 1px;
                                 border-color: Theme.border;
-                                background: Theme.bg-canvas;
+                                background: Theme.bg-subtle;
                                 TextInput {
                                     x: 10px;
                                     width: parent.width - 20px;
@@ -742,7 +784,7 @@ export component AppWindow inherits Window {
                                 border-radius: 8px;
                                 border-width: 1px;
                                 border-color: Theme.border;
-                                background: Theme.bg-canvas;
+                                background: Theme.bg-subtle;
                                 TextInput {
                                     x: 10px;
                                     width: parent.width - 20px;

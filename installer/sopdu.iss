@@ -4,7 +4,7 @@
 ;   cargo build --release --workspace
 
 #define MyAppName "Sopdu Antivirus"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.1.1"
 #define MyAppPublisher "JOJIN JOHN"
 #define MyAppExeName "sopdu-ui.exe"
 #define MyServiceExeName "sopdu-service.exe"
@@ -21,6 +21,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 OutputDir=..\target\installer
 OutputBaseFilename=SopduSetup-{#MyAppVersion}-x64
+SetupIconFile=..\docs\assets\sopdu.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -50,14 +52,13 @@ Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Sopdu"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-; Lock down ProgramData\Sopdu to SYSTEM and Administrators
+Filename: "sc.exe"; Parameters: "stop SopduService"; Flags: runhidden
+Filename: "sc.exe"; Parameters: "delete SopduService"; Flags: runhidden
 Filename: "icacls.exe"; Parameters: """{commonappdata}\Sopdu"" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F /grant:r *S-1-5-32-544:(OI)(CI)F"; Flags: runhidden
-; Register SopduService running as LocalSystem
-Filename: "sc.exe"; Parameters: "create SopduService binPath= ""\""{app}\{#MyServiceExeName}\"""" start= auto DisplayName= ""Sopdu Antivirus Service"""; Flags: runhidden
-; Harden SopduService SCM ACL so standard users cannot stop or reconfigure it
+Filename: "sc.exe"; Parameters: "create SopduService binPath= ""{app}\{#MyServiceExeName}"" start= auto DisplayName= ""Sopdu Antivirus Service"""; Flags: runhidden
 Filename: "sc.exe"; Parameters: "sdset SopduService D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;AU)"; Flags: runhidden
 Filename: "sc.exe"; Parameters: "start SopduService"; Flags: runhidden
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{#StringChange(MyAppName, '&', '&&')}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "sc.exe"; Parameters: "stop SopduService"; Flags: runhidden; RunOnceId: "StopSopduService"

@@ -1,3 +1,4 @@
+#![windows_subsystem = "windows"]
 //! `sopdu-ui` — Unprivileged Slint desktop application for Sopdu.
 //!
 //! Communicates with `sopdu-service` exclusively over the Windows named pipe

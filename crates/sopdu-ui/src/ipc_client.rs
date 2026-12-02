@@ -97,8 +97,9 @@ fn set_connected(ui_weak: &Weak<AppWindow>, connected: bool) {
         if let Some(ui) = weak.upgrade() {
             ui.set_service_connected(connected);
             if !connected {
+                ui.set_protection_state(1);
                 ui.set_status_banner(SharedString::from(
-                    "Service offline — start sopdu-service to enable protection",
+                    "Service offline — start SopduService to enable protection",
                 ));
             }
         }
@@ -124,6 +125,11 @@ pub fn apply_service_message(ui_weak: &Weak<AppWindow>, msg: ServiceMessage) {
                     ui.set_signature_count(st.signature_count as i32);
                     ui.set_yara_rules_count(st.yara_rules_count as i32);
                     ui.set_threats_total(st.threats_detected_total as i32);
+                    let last_scan_str = match st.last_scan_at {
+                        Some(dt) => format!("Last scan: {}", dt.format("%Y-%m-%d %H:%M UTC")),
+                        None => "Last scan: Not yet run".to_string(),
+                    };
+                    ui.set_last_scan_label(SharedString::from(last_scan_str));
                     ui.set_status_banner(SharedString::from(if st.real_time_enabled {
                         "All real-time shields active"
                     } else {
