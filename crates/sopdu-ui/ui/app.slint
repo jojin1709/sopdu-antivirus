@@ -101,19 +101,39 @@ export component AppWindow inherits Window {
                 padding: 18px;
                 spacing: 8px;
 
-                VerticalLayout {
-                    spacing: 2px;
+                HorizontalLayout {
+                    spacing: 10px;
                     padding-bottom: 14px;
-                    Text {
-                        text: "Sopdu";
-                        color: Theme.text-primary;
-                        font-size: 22px;
-                        font-weight: 700;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 10px;
+                        background: #FFFFFF;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        Image {
+                            source: @image-url("../assets/logo.png");
+                            width: 28px;
+                            height: 28px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            image-fit: contain;
+                        }
                     }
-                    Text {
-                        text: "Guardian of your frontier.";
-                        color: Theme.text-secondary;
-                        font-size: 11px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        alignment: center;
+                        Text {
+                            text: "Sopdu";
+                            color: Theme.text-primary;
+                            font-size: 20px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Guardian of your frontier.";
+                            color: Theme.text-secondary;
+                            font-size: 11px;
+                        }
                     }
                 }
 

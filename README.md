@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" width="120" height="120" alt="Sopdu Logo" />
+  <img src="docs/assets/logo.png" width="160" alt="Sopdu Logo" />
 </p>
 
 <h1 align="center">Sopdu</h1>
