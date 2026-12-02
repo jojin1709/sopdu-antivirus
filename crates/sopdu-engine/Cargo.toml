@@ -1,0 +1,39 @@
+[package]
+name = "sopdu-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Sopdu scan engine, signature database, and encrypted quarantine"
+
+[[bin]]
+name = "sopdu-cli"
+path = "src/bin/sopdu_cli.rs"
+
+[[bin]]
+name = "sopdu-bench"
+path = "src/bin/sopdu_bench.rs"
+
+[dependencies]
+sopdu-ipc = { path = "../sopdu-ipc" }
+aes-gcm = "0.10"
+chrono = { version = "0.4", features = ["serde"] }
+ed25519-dalek = "2"
+goblin = "0.9"
+rand = "0.8"
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "2.0"
+toml = "0.8"
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ureq = { version = "2", features = ["json"] }
+uuid = { version = "1.11", features = ["v4"] }
+walkdir = "2.5"
+yara-x = "0.14"
+
+[dev-dependencies]
+tempfile = "3.14"

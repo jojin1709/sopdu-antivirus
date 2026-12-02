@@ -1,0 +1,796 @@
+import { ListView } from "std-widgets.slint";
+import {
+    Theme, StatusCard, PrimaryButton, SecondaryButton,
+    ToggleSwitch, NavItem, ShieldBadge, ProgressRing
+} from "components.slint";
+
+export struct QuarantineRow {
+    id: string,
+    threat-name: string,
+    original-path: string,
+    quarantined-at: string,
+    size-label: string,
+}
+
+export struct HistoryRow {
+    timestamp: string,
+    kind: string,
+    summary: string,
+    threats-count: int,
+}
+
+export struct PersistenceRow {
+    kind: string,
+    name: string,
+    command: string,
+    risk-score: int,
+}
+
+export component AppWindow inherits Window {
+    title: "Sopdu — Guardian of your frontier.";
+    min-width: 960px;
+    min-height: 640px;
+    preferred-width: 1080px;
+    preferred-height: 700px;
+    background: Theme.bg-canvas;
+
+    // Navigation: 0=Dashboard, 1=Scan, 2=Protection, 3=Quarantine, 4=History, 5=Settings
+    in-out property <int> active-tab: 0;
+    in-out property <bool> dark-mode <=> Theme.dark-mode;
+
+    // Service connection & status
+    in-out property <bool> service-connected: false;
+    in-out property <int> protection-state: 0; // 0=Protected, 1=AtRisk, 2=Scanning
+    in-out property <bool> real-time-enabled: true;
+    in-out property <bool> usb-auto-scan-enabled: true;
+    in-out property <bool> ransomware-shield-enabled: true;
+    in-out property <bool> schedule-enabled: false;
+    in-out property <string> report-export-path: "C:\\ProgramData\\Sopdu\\sopdu-report.html";
+    in-out property <string> tools-status: "";
+    in-out property <string> excluded-paths-text: "";
+    in-out property <string> excluded-exts-text: "";
+    in-out property <int> quarantine-count: 0;
+    in-out property <int> signature-count: 0;
+    in-out property <int> yara-rules-count: 0;
+    in-out property <int> threats-total: 0;
+    in-out property <string> status-banner: "All real-time shields active";
+
+    // Live scan state
+    in-out property <bool> scan-active: false;
+    in-out property <bool> scan-paused: false;
+    in-out property <float> scan-progress: 0.0;
+    in-out property <string> scan-current-file: "No active scan";
+    in-out property <int> scan-files-done: 0;
+    in-out property <int> scan-files-total: 0;
+    in-out property <int> scan-threats-found: 0;
+    in-out property <string> custom-scan-path: "C:\\Users";
+
+    // Lists
+    in-out property <[QuarantineRow]> quarantine-items: [];
+    in-out property <[HistoryRow]> history-items: [];
+    in-out property <[PersistenceRow]> persistence-items: [];
+
+    // Callbacks into Rust IPC client
+    callback start-quick-scan();
+    callback start-full-scan();
+    callback start-custom-scan(string);
+    callback pause-scan();
+    callback resume-scan();
+    callback cancel-scan();
+    callback toggle-real-time(bool);
+    callback toggle-usb-auto-scan(bool);
+    callback toggle-ransomware-shield(bool);
+    callback toggle-schedule(bool);
+    callback scan-persistence();
+    callback export-report(string, bool);
+    callback save-exclusions(string, string);
+    callback refresh-quarantine();
+    callback restore-quarantine(string);
+    callback delete-quarantine(string);
+    callback refresh-history();
+
+    HorizontalLayout {
+        // Sidebar Navigation
+        Rectangle {
+            width: 230px;
+            background: Theme.bg-sidebar;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 8px;
+
+                VerticalLayout {
+                    spacing: 2px;
+                    padding-bottom: 14px;
+                    Text {
+                        text: "Sopdu";
+                        color: Theme.text-primary;
+                        font-size: 22px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: "Guardian of your frontier.";
+                        color: Theme.text-secondary;
+                        font-size: 11px;
+                    }
+                }
+
+                NavItem { label: "Dashboard"; active: active-tab == 0; clicked => { active-tab = 0; } }
+                NavItem { label: "Scan"; active: active-tab == 1; clicked => { active-tab = 1; } }
+                NavItem { label: "Protection"; active: active-tab == 2; clicked => { active-tab = 2; } }
+                NavItem {
+                    label: "Quarantine";
+                    active: active-tab == 3;
+                    badge: quarantine-count;
+                    clicked => {
+                        active-tab = 3;
+                        root.refresh-quarantine();
+                    }
+                }
+                NavItem {
+                    label: "History";
+                    active: active-tab == 4;
+                    clicked => {
+                        active-tab = 4;
+                        root.refresh-history();
+                    }
+                }
+                NavItem { label: "Tools"; active: active-tab == 6; clicked => { active-tab = 6; } }
+                NavItem { label: "Settings"; active: active-tab == 5; clicked => { active-tab = 5; } }
+
+                Rectangle { vertical-stretch: 1; }
+
+                // Service connection pill
+                Rectangle {
+                    height: 36px;
+                    border-radius: 10px;
+                    background: service-connected ? Theme.safe-soft : Theme.warn-soft;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            y: (parent.height - self.height) / 2;
+                            background: service-connected ? Theme.safe : Theme.warn;
+                        }
+                        Text {
+                            text: service-connected ? "Service Connected" : "Service Offline";
+                            color: service-connected ? Theme.safe : Theme.warn;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Main Content Area
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.bg-canvas;
+
+            // TAB 0: DASHBOARD
+            if active-tab == 0 : VerticalLayout {
+                padding: 28px;
+                spacing: 20px;
+
+                StatusCard {
+                    height: 220px;
+                    HorizontalLayout {
+                        padding: 28px;
+                        spacing: 26px;
+
+                        ShieldBadge {
+                            state: protection-state;
+                            y: (parent.height - self.height) / 2;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 8px;
+                            horizontal-stretch: 1;
+
+                            Text {
+                                text: protection-state == 0 ? "You are Protected" :
+                                      (protection-state == 1 ? "At Risk — Action Needed" : "Scanning in Progress");
+                                color: Theme.text-primary;
+                                font-size: 26px;
+                                font-weight: 700;
+                            }
+                            Text {
+                                text: status-banner;
+                                color: Theme.text-secondary;
+                                font-size: 14px;
+                            }
+                            HorizontalLayout {
+                                padding-top: 8px;
+                                spacing: 12px;
+                                PrimaryButton {
+                                    width: 150px;
+                                    label: scan-active ? "View Live Scan" : "Quick Scan";
+                                    clicked => {
+                                        active-tab = 1;
+                                        if !scan-active {
+                                            root.start-quick-scan();
+                                        }
+                                    }
+                                }
+                                SecondaryButton {
+                                    width: 130px;
+                                    label: "Custom Scan";
+                                    clicked => { active-tab = 1; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 16px;
+                    StatusCard {
+                        height: 110px;
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 6px;
+                            Text { text: "Signatures"; color: Theme.text-secondary; font-size: 12px; }
+                            Text { text: signature-count; color: Theme.text-primary; font-size: 24px; font-weight: 700; }
+                        }
+                    }
+                    StatusCard {
+                        height: 110px;
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 6px;
+                            Text { text: "YARA-X Rules"; color: Theme.text-secondary; font-size: 12px; }
+                            Text { text: yara-rules-count; color: Theme.text-primary; font-size: 24px; font-weight: 700; }
+                        }
+                    }
+                    StatusCard {
+                        height: 110px;
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 6px;
+                            Text { text: "Quarantined"; color: Theme.text-secondary; font-size: 12px; }
+                            Text { text: quarantine-count; color: Theme.text-primary; font-size: 24px; font-weight: 700; }
+                        }
+                    }
+                    StatusCard {
+                        height: 110px;
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 6px;
+                            Text { text: "Threats Found"; color: Theme.text-secondary; font-size: 12px; }
+                            Text { text: threats-total; color: threats-total > 0 ? Theme.warn : Theme.text-primary; font-size: 24px; font-weight: 700; }
+                        }
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+            }
+
+            // TAB 1: SCAN SCREEN
+            if active-tab == 1 : VerticalLayout {
+                padding: 28px;
+                spacing: 20px;
+
+                Text {
+                    text: "Threat Scan";
+                    color: Theme.text-primary;
+                    font-size: 24px;
+                    font-weight: 700;
+                }
+
+                StatusCard {
+                    height: 270px;
+                    HorizontalLayout {
+                        padding: 28px;
+                        spacing: 32px;
+
+                        ProgressRing {
+                            progress: scan-progress;
+                            scanning: scan-active;
+                            paused: scan-paused;
+                            y: (parent.height - self.height) / 2;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 10px;
+                            horizontal-stretch: 1;
+
+                            Text {
+                                text: scan-active ? (scan-paused ? "Scan Paused" : "Scanning System...") : "Ready to Scan";
+                                color: Theme.text-primary;
+                                font-size: 20px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: scan-current-file;
+                                color: Theme.text-secondary;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                            HorizontalLayout {
+                                spacing: 24px;
+                                Text {
+                                    text: "Files: " + scan-files-done + " / " + scan-files-total;
+                                    color: Theme.text-primary;
+                                    font-size: 13px;
+                                    font-weight: 500;
+                                }
+                                Text {
+                                    text: "Threats: " + scan-threats-found;
+                                    color: scan-threats-found > 0 ? Theme.danger : Theme.safe;
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                }
+                            }
+                            HorizontalLayout {
+                                padding-top: 8px;
+                                spacing: 10px;
+                                if !scan-active : PrimaryButton {
+                                    width: 120px;
+                                    label: "Quick Scan";
+                                    clicked => { root.start-quick-scan(); }
+                                }
+                                if !scan-active : SecondaryButton {
+                                    width: 110px;
+                                    label: "Full Scan";
+                                    clicked => { root.start-full-scan(); }
+                                }
+                                if scan-active && !scan-paused : SecondaryButton {
+                                    width: 110px;
+                                    label: "Pause";
+                                    clicked => { root.pause-scan(); }
+                                }
+                                if scan-active && scan-paused : PrimaryButton {
+                                    width: 110px;
+                                    label: "Resume";
+                                    clicked => { root.resume-scan(); }
+                                }
+                                if scan-active : SecondaryButton {
+                                    width: 110px;
+                                    label: "Cancel";
+                                    destructive: true;
+                                    clicked => { root.cancel-scan(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                StatusCard {
+                    height: 84px;
+                    HorizontalLayout {
+                        padding: 18px;
+                        spacing: 12px;
+                        Text {
+                            text: "Custom Path:";
+                            color: Theme.text-secondary;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 36px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            background: Theme.bg-canvas;
+                            TextInput {
+                                x: 10px;
+                                width: parent.width - 20px;
+                                height: parent.height;
+                                text <=> custom-scan-path;
+                                color: Theme.text-primary;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        PrimaryButton {
+                            width: 130px;
+                            y: (parent.height - self.height) / 2;
+                            label: "Scan Path";
+                            enabled: !scan-active;
+                            clicked => { root.start-custom-scan(custom-scan-path); }
+                        }
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+            }
+
+            // TAB 2: PROTECTION
+            if active-tab == 2 : VerticalLayout {
+                padding: 28px;
+                spacing: 16px;
+                Text {
+                    text: "Protection Shields";
+                    color: Theme.text-primary;
+                    font-size: 24px;
+                    font-weight: 700;
+                }
+                StatusCard {
+                    height: 84px;
+                    HorizontalLayout {
+                        padding: 20px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "Real-Time File Protection"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                            Text { text: "Monitors Downloads, Desktop, Documents, and Temp folders continuously."; color: Theme.text-secondary; font-size: 12px; }
+                        }
+                        ToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked <=> real-time-enabled;
+                            toggled(val) => { root.toggle-real-time(val); }
+                        }
+                    }
+                }
+                StatusCard {
+                    height: 84px;
+                    HorizontalLayout {
+                        padding: 20px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "USB Auto-Scan on Insert"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                            Text { text: "Automatically scans newly inserted removable USB drives at low priority."; color: Theme.text-secondary; font-size: 12px; }
+                        }
+                        ToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked <=> usb-auto-scan-enabled;
+                            toggled(val) => { root.toggle-usb-auto-scan(val); }
+                        }
+                    }
+                }
+                StatusCard {
+                    height: 84px;
+                    HorizontalLayout {
+                        padding: 20px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "Ransomware Shield"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                            Text { text: "Guards Documents, Desktop, and Pictures against mass encryption."; color: Theme.text-secondary; font-size: 12px; }
+                        }
+                        ToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked <=> ransomware-shield-enabled;
+                            toggled(val) => { root.toggle-ransomware-shield(val); }
+                        }
+                    }
+                }
+                StatusCard {
+                    height: 84px;
+                    HorizontalLayout {
+                        padding: 20px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "Daily Scheduled Quick Scan (02:00)"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                            Text { text: "Runs an automatic low-priority Quick Scan once per day."; color: Theme.text-secondary; font-size: 12px; }
+                        }
+                        ToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked <=> schedule-enabled;
+                            toggled(val) => { root.toggle-schedule(val); }
+                        }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+
+            // TAB 3: QUARANTINE
+            if active-tab == 3 : VerticalLayout {
+                padding: 28px;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    Text {
+                        text: "Quarantine Vault";
+                        color: Theme.text-primary;
+                        font-size: 24px;
+                        font-weight: 700;
+                        horizontal-stretch: 1;
+                    }
+                    SecondaryButton {
+                        width: 100px;
+                        label: "Refresh";
+                        clicked => { root.refresh-quarantine(); }
+                    }
+                }
+
+                if quarantine-items.length == 0 : StatusCard {
+                    height: 140px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        Text {
+                            text: "Quarantine is empty";
+                            color: Theme.text-primary;
+                            font-size: 16px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Detected threats are encrypted with AES-256-GCM and isolated here.";
+                            color: Theme.text-secondary;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+
+                if quarantine-items.length > 0 : ListView {
+                    vertical-stretch: 1;
+                    for item in quarantine-items : StatusCard {
+                        height: 82px;
+                        HorizontalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 4px;
+                                Text { text: item.threat-name; color: Theme.danger; font-size: 14px; font-weight: 600; }
+                                Text { text: item.original-path; color: Theme.text-secondary; font-size: 12px; overflow: elide; }
+                                Text { text: item.quarantined-at + " • " + item.size-label; color: Theme.text-secondary; font-size: 11px; }
+                            }
+                            SecondaryButton {
+                                width: 90px;
+                                y: (parent.height - self.height) / 2;
+                                label: "Restore";
+                                clicked => { root.restore-quarantine(item.id); }
+                            }
+                            SecondaryButton {
+                                width: 90px;
+                                y: (parent.height - self.height) / 2;
+                                label: "Delete";
+                                destructive: true;
+                                clicked => { root.delete-quarantine(item.id); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // TAB 4: HISTORY
+            if active-tab == 4 : VerticalLayout {
+                padding: 28px;
+                spacing: 16px;
+                HorizontalLayout {
+                    Text {
+                        text: "Scan & Detection History";
+                        color: Theme.text-primary;
+                        font-size: 24px;
+                        font-weight: 700;
+                        horizontal-stretch: 1;
+                    }
+                    SecondaryButton {
+                        width: 100px;
+                        label: "Refresh";
+                        clicked => { root.refresh-history(); }
+                    }
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for h in history-items : StatusCard {
+                        height: 68px;
+                        HorizontalLayout {
+                            padding: 14px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text { text: h.kind + " — " + h.summary; color: Theme.text-primary; font-size: 13px; font-weight: 600; }
+                                Text { text: h.timestamp; color: Theme.text-secondary; font-size: 11px; }
+                            }
+                            Text {
+                                text: h.threats-count > 0 ? (h.threats-count + " threat(s)") : "Clean";
+                                color: h.threats-count > 0 ? Theme.danger : Theme.safe;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // TAB 5: SETTINGS
+            if active-tab == 5 : VerticalLayout {
+                padding: 28px;
+                spacing: 16px;
+                Text {
+                    text: "Settings";
+                    color: Theme.text-primary;
+                    font-size: 24px;
+                    font-weight: 700;
+                }
+                StatusCard {
+                    height: 80px;
+                    HorizontalLayout {
+                        padding: 20px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "Dark Mode"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                            Text { text: "Switch between calm light and dark appearance."; color: Theme.text-secondary; font-size: 12px; }
+                        }
+                        ToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked <=> dark-mode;
+                        }
+                    }
+                }
+                StatusCard {
+                    height: 170px;
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text { text: "Scan Exclusions (comma-separated)"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text { width: 120px; text: "Excluded Paths:"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 34px;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                background: Theme.bg-canvas;
+                                TextInput {
+                                    x: 10px;
+                                    width: parent.width - 20px;
+                                    height: parent.height;
+                                    text <=> excluded-paths-text;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text { width: 120px; text: "Extensions:"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 34px;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                background: Theme.bg-canvas;
+                                TextInput {
+                                    x: 10px;
+                                    width: parent.width - 20px;
+                                    height: parent.height;
+                                    text <=> excluded-exts-text;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            PrimaryButton {
+                                width: 130px;
+                                label: "Save Exclusions";
+                                clicked => { root.save-exclusions(excluded-paths-text, excluded-exts-text); }
+                            }
+                        }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+
+            // TAB 6: TOOLS
+            if active-tab == 6 : VerticalLayout {
+                padding: 28px;
+                spacing: 16px;
+                Text {
+                    text: "Security Tools";
+                    color: Theme.text-primary;
+                    font-size: 24px;
+                    font-weight: 700;
+                }
+                StatusCard {
+                    height: 110px;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+                        Text { text: "Export Security Report (HTML / JSON)"; color: Theme.text-primary; font-size: 15px; font-weight: 600; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 34px;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                background: Theme.bg-canvas;
+                                TextInput {
+                                    x: 10px;
+                                    width: parent.width - 20px;
+                                    height: parent.height;
+                                    text <=> report-export-path;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            PrimaryButton {
+                                width: 115px;
+                                label: "Export HTML";
+                                clicked => { root.export-report(report-export-path, true); }
+                            }
+                            SecondaryButton {
+                                width: 115px;
+                                label: "Export JSON";
+                                clicked => { root.export-report(report-export-path, false); }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    Text {
+                        text: "Startup & Persistence Scanner";
+                        color: Theme.text-primary;
+                        font-size: 16px;
+                        font-weight: 600;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    if tools-status != "" : Text {
+                        text: tools-status;
+                        color: Theme.safe;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    PrimaryButton {
+                        width: 160px;
+                        label: "Scan Persistence";
+                        clicked => { root.scan-persistence(); }
+                    }
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for p in persistence-items : StatusCard {
+                        height: 68px;
+                        HorizontalLayout {
+                            padding: 14px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text { text: p.kind + ": " + p.name; color: Theme.text-primary; font-size: 13px; font-weight: 600; }
+                                Text { text: p.command; color: Theme.text-secondary; font-size: 11px; overflow: elide; }
+                            }
+                            Text {
+                                text: "Risk " + p.risk-score + "/100";
+                                color: p.risk-score >= 50 ? Theme.danger : Theme.safe;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

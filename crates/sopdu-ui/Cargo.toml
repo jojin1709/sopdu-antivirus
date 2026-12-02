@@ -1,0 +1,16 @@
+[package]
+name = "sopdu-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Sopdu Slint desktop application (unprivileged UI process)"
+
+[dependencies]
+sopdu-ipc = { path = "../sopdu-ipc" }
+slint = "1.9"
+tray-icon = "0.19"
+winrt-notification = "0.5"
+
+[build-dependencies]
+slint-build = "1.9"

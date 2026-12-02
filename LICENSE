@@ -1,0 +1,38 @@
+Sopdu Antivirus — Proprietary Source-Available License
+Copyright (c) 2026 JOJIN JOHN. All Rights Reserved.
+
+Developer / Author: JOJIN JOHN
+
+1. PERMITTED USE (BINARY EXECUTION & CONTRIBUTIONS ONLY)
+   a) End Users: You are granted a limited, revocable, non-exclusive,
+      non-transferable, non-commercial license solely to download and execute
+      the compiled Sopdu `.exe` binaries and installer on Windows systems
+      that you own or are authorized to administer.
+   b) Contributors: You may fork this GitHub repository and submit issues,
+      bug reports, security disclosures, or pull requests strictly for the
+      purpose of contributing back to the official upstream repository owned
+      by JOJIN JOHN.
+
+2. STRICTLY PROHIBITED ACTIONS
+   Except as expressly permitted in Section 1, you may NOT, in whole or in part:
+   a) Copy, clone for redistribution, republish, mirror, sell, rent, lease,
+      sublicense, or commercially exploit the source code, UI assets, YARA
+      rules, or compiled binaries;
+   b) Claim authorship, rebrand, or present any portion of this work as your
+      own;
+   c) Modify, reverse-engineer, or create derivative works or competing
+      products from this codebase outside of a pull request submitted to the
+      upstream repository.
+
+3. ENFORCEMENT & DMCA NOTICE
+   Unauthorized copying, theft, plagiarism, or redistribution of this work is
+   a violation of copyright law and will result in immediate DMCA takedown
+   notices, GitHub repository/account suspension or ban, and legal action to
+   the fullest extent permitted by law.
+
+4. DISCLAIMER OF WARRANTY
+   THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+   THE AUTHOR (JOJIN JOHN) BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+   LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.

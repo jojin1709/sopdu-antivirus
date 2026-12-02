@@ -1,0 +1,5 @@
+# Sopdu Bundled Sample Signature Database
+# Format: <sha256_lowercase_hex>\t<threat_name>\t<source>
+# Sorted ascending by SHA-256.
+275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f	EICAR-Test-File	bundled
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	Sopdu.Test.EmptyMarker.Disabled	bundled-placeholder

@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sopdu-ipc",
+    "crates/sopdu-engine",
+    "crates/sopdu-service",
+    "crates/sopdu-ui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Proprietary-All-Rights-Reserved"
+authors = ["JOJIN JOHN"]
