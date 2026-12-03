@@ -4,7 +4,7 @@
 ;   cargo build --release --workspace
 
 #define MyAppName "Sopdu Antivirus"
-#define MyAppVersion "0.1.1"
+#define MyAppVersion "0.1.2"
 #define MyAppPublisher "JOJIN JOHN"
 #define MyAppExeName "sopdu-ui.exe"
 #define MyServiceExeName "sopdu-service.exe"

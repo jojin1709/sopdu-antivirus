@@ -93,6 +93,9 @@ impl SignatureDb {
                 .filter(|s| !s.is_empty())
                 .unwrap_or("Malware.Generic")
                 .to_string();
+            if threat_name.ends_with(".Disabled") {
+                continue;
+            }
             let source = parts
                 .next()
                 .map(str::trim)

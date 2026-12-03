@@ -392,3 +392,24 @@ fn scanner_with_yara_flags_match_and_records_risk_score() {
     assert!(summary.threats[0].risk_score >= 65);
     assert!(!summary.threats[0].reasons.is_empty());
 }
+
+#[test]
+fn zero_byte_empty_files_are_never_flagged() {
+    let dir = tempdir().expect("create temp dir");
+    let empty_file = dir.path().join("empty.dat");
+    fs::write(&empty_file, b"").expect("write empty file");
+
+    let db = Arc::new(
+        SignatureDb::parse_tsv(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\tSopdu.Test.EmptyMarker.Disabled\tbundled\n",
+        )
+        .expect("parse tsv"),
+    );
+    let scanner = Scanner::new(db, EngineConfig::default());
+    let control = ScanControl::new();
+
+    let summary = scanner
+        .scan(ScanMode::Custom(vec![empty_file]), &control, None)
+        .expect("scan");
+    assert!(summary.threats.is_empty());
+}

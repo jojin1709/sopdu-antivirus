@@ -163,6 +163,20 @@ impl Scanner {
         let size_bytes = data.len() as u64;
         let sha256 = sha256_bytes(&data);
 
+        // Empty 0-byte files cannot contain executable or script payloads
+        if data.is_empty() {
+            return Ok(FileAssessment {
+                path: path.to_path_buf(),
+                sha256,
+                size_bytes: 0,
+                risk_score: 0,
+                reasons: Vec::new(),
+                hash_match: None,
+                yara_matches: Vec::new(),
+                pe_outcome: PeParseOutcome::NotPe,
+            });
+        }
+
         if self.allowlist.contains_hash(&sha256) {
             return Ok(FileAssessment {
                 path: path.to_path_buf(),
